@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '8.3';
+const VERSIONE = '8.4';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -840,6 +840,14 @@ function tendenze() {
     <div class="legenda"><span><i class="prima"></i>10 giorni prima: <b style="color:var(--testo)">${num(sPrima)}</b></span><span><i class="ora"></i>ultimi 10: <b style="color:var(--testo)">${num(sOra)}</b></span></div></div>
   <h2>Rischiano di restare senza</h2>
   <div class="tenue">Al ritmo degli ultimi 10 giorni, quanto serve fino al prossimo rifornimento (circa ${g.giorniTraRifornimenti()} giorni) contro quello che hai: distributore pieno più magazzino. Solo qui conviene portare giù di più.</div>
+  ${(() => { const d = g.durate()[0], giro = g.giorniTraRifornimenti();
+    if (!d) return '<div class="carta fino-al"><small class="tenue">Nessun prelievo negli ultimi 10 giorni: non posso stimare fino a quando sei a posto.</small></div>';
+    const p = g.prodotto(d.codice) || {}, col = d.giorni <= giro ? 'var(--rosso)' : d.giorni <= giro * 2 ? 'var(--arancio)' : 'var(--verde)';
+    const quando = d.giorni > 365 ? 'oltre un anno' : `${GIORNI[new Date(`${d.fine}T12:00:00`).getDay()].toLowerCase()} ${isoIta(d.fine).slice(0, 5)}`;
+    return `<button type="button" class="carta fino-al" data-a="articolo" data-codice="${esc(d.codice)}" style="border-left:4px solid ${col}">
+      <small class="tenue">In base ai consumi degli ultimi 10 giorni il distributore è a posto fino a</small>
+      <b style="color:${col}">${esc(quando)}</b>
+      <small class="tenue">Il primo a finire, contando anche il magazzino, è <b style="color:var(--testo)">${esc(d.codice)}</b> ${esc(p.descrizione || '')}: ${num(d.ci)} nel distributore${d.mag ? ` + ${num(d.mag)} in magazzino` : ''}, circa ${(Math.round(d.alGiorno * 10) / 10).toString().replace('.', ',')} al giorno (${d.giorni} ${d.giorni === 1 ? 'giorno' : 'giorni'}).</small></button>`; })()}
   <div class="lista">${rischio.map((r) => { const p = g.prodotto(r.codice) || {}; return `<button type="button" class="tend" data-a="articolo" data-codice="${esc(r.codice)}">
       <span class="tend-corpo"><b>${esc(r.codice)}</b><small class="tenue taglia">${esc(p.descrizione || '')}</small><small class="tenue">servono ${num(r.serve)} in ${r.giorni} giorni · hai ${num(r.hai)} (pieno ${num(p.carico_completo)} + magazzino ${num(p.magazzino || 0)})</small></span>
       <span class="tend-perc su">+${r.extra}</span></button>`; }).join('') || '<div class="voce"><small class="tenue">Nessun rischio: per tutti gli articoli distributore pieno più magazzino bastano fino al prossimo rifornimento.</small></div>'}</div>

@@ -830,6 +830,22 @@ export class Gestionale {
     return { codice, alGiorno, giorni, serve, hai, extra: Math.ceil(manca / passo) * passo, rischio: true };
   }
 
+  /** Quanti giorni durano i pezzi che ci sono adesso (distributore + magazzino) al consumo medio degli ultimi 10 giorni. */
+  durata(codice, oggi = oggiIso()) {
+    const p = this.s.prodotti[codice];
+    if (!p) return null;
+    const alGiorno = this._consumoTra(codice, piuGiorni(oggi, -9), oggi) / 10;
+    const ci = Math.max(0, p.quantita || 0), mag = Math.max(0, p.magazzino || 0);
+    if (alGiorno <= 0) return { codice, alGiorno, ci, mag, giorni: Infinity, fine: '' };
+    const giorni = Math.floor((ci + mag) / alGiorno);
+    return { codice, alGiorno, ci, mag, giorni, fine: piuGiorni(oggi, giorni) };
+  }
+
+  /** Durata di tutti gli articoli che si muovono, i primi a finire per primi. */
+  durate(oggi = oggiIso()) {
+    return Object.keys(this.s.prodotti).map((k) => this.durata(k, oggi)).filter((d) => d && d.alGiorno > 0).sort((a, b) => a.giorni - b.giorni);
+  }
+
   /** Articoli a rischio di restare senza, i più scoperti per primi. */
   aRischio(oggi = oggiIso()) {
     return Object.keys(this.s.prodotti).map((k) => this.rischio(k, oggi)).filter((r) => r && r.rischio).sort((a, b) => (b.serve - b.hai) - (a.serve - a.hai));
