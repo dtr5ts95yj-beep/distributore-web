@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '8.4';
+const VERSIONE = '8.5';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -96,7 +96,7 @@ async function mandaSuDrive(forza = false) {
   if (!quantiArticoli(g.s)) { console.warn('Dati vuoti: non li mando su Drive'); return; }
   try { await drive.salvaDati(g.s, forza); segnaDaSalvare(false); }
   catch (e) {
-    if (e.conflitto) await prendiDaDrive('I dati erano stati cambiati sull\'altro dispositivo: ho preso quelli di Google Drive. L\'ultima modifica fatta qui non è stata salvata: rifalla.');
+    if (e.conflitto) await prendiDaDrive('Dati cambiati sull\'altro dispositivo: ho preso quelli di Drive. L\'ultima modifica qui non è stata salvata: rifalla.');
     else console.warn('Salvataggio su Drive', e);
   }
 }
@@ -124,7 +124,7 @@ async function prendiDaDrive(messaggio) {
     // su Drive ci sono dati vuoti (es. un dispositivo partito da zero): tengo i miei e li rimetto su Drive
     drive.versioneNota = drive._lettaVersione;
     await mandaSuDrive(true);
-    avviso('Su Google Drive c\'erano dati vuoti: ho rimesso quelli di questo dispositivo.', true);
+    avviso('Drive era vuoto: ho rimesso i dati di qui.', true);
     return true;
   }
   if (g && quantiArticoli(g.s)) await backupLocale('prima di prendere i dati da Drive').catch(() => {});
@@ -216,7 +216,7 @@ async function sincronizza(manuale = false) {
         else salvaDopo = daSalvare();
       } else {
         const perse = daSalvare();
-        await prendiDaDrive(perse ? 'Sull\'altro dispositivo i dati erano stati cambiati: ho preso quelli di Google Drive. Le modifiche fatte qui senza connessione sono state scartate.' : 'Dati aggiornati dall\'altro dispositivo.');
+        await prendiDaDrive(perse ? 'Dati cambiati sull\'altro dispositivo: ho preso quelli di Drive, le modifiche offline sono state scartate.' : 'Dati aggiornati dall\'altro dispositivo.');
         salvaDopo = false;
       }
       ui.drive = { stato: 'lavoro', msg: 'Controllo Google Drive…', sotto: `Cartella ${g.s.impostazioni.drive_cartella_nome || ''}`, nuovi: [], lista: [] };
@@ -287,16 +287,16 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =
 function aspetto() {
   const col = pref('colori', 'grafite');
   return `<h1>Aspetto e colori</h1>
-  <div class="tenue">Chiaro è bianco e viola come le app dell'iPhone, Scuro usa i colori della notte che scegli qui sotto. Automatico fa come l'iPhone (Impostazioni → Schermo e luminosità): se lì hai Automatico, diventa scura al tramonto.</div>
+  <div class="tenue">Automatico segue l'iPhone.</div>
   <div class="carta"><b>Aspetto</b><div class="segmenti">${[['chiaro', 'Chiaro'], ['scuro', 'Scuro'], ['auto', 'Automatico']].map(([v, t]) => `<button type="button" data-a="pref-tema" data-v="${v}" aria-pressed="${pref('tema', 'auto') === v}">${t}</button>`).join('')}</div>
     <small class="tenue">${pref('tema', 'auto') === 'auto' ? `Automatico segue l'iPhone: adesso è ${eNotte() ? '<b>scuro</b>' : '<b>chiaro</b>'}.` : pref('tema', 'auto') === 'scuro' ? 'Sempre scuro, con i colori della notte.' : 'Sempre chiaro, bianco e viola.'}</small></div>
   <h2>Chiaro</h2>
   <div class="colori-scelta"><button type="button" aria-pressed="${!eNotte()}" disabled><span class="campione"><i style="background:#f2f2f7;border:1px solid #d1d1d6"></i><i style="background:#6d28d9"></i></span><b>Bianco e viola</b></button></div>
   <h2>Colori dello scuro</h2>
   <div class="colori-scelta">${COLORI_NOTTE.map(([k, t, c1, c2]) => `<button type="button" data-a="pref-colori" data-v="${k}" aria-pressed="${col === k}"><span class="campione"><i style="background:${c1}"></i><i style="background:${c2}"></i></span><b>${t}</b></button>`).join('')}</div>
-  <small class="tenue">Toccando un colore della notte lo vedi subito.</small>
+  <small class="tenue">Tocca un colore per provarlo.</small>
   <h2>Numerino sull'icona</h2>
-  <div class="carta"><small class="tenue">Il numero rosso sull'icona dell'app conta i giorni senza ZIP, le righe da abbinare e gli ammanchi del controllo sul posto. L'iPhone lo mostra solo se dai il permesso alle notifiche (l'app non ti manda notifiche).</small>
+  <div class="carta"><small class="tenue">Numero rosso sull'icona: giorni senza ZIP, righe da abbinare, ammanchi. Serve il permesso notifiche.</small>
     ${!('Notification' in window) ? '<b class="tenue">Su questo dispositivo non c\'è: apri l\'app dall\'icona sulla schermata Home.</b>' : Notification.permission === 'granted' ? '<b style="color:var(--verde)">Attivo</b>' : Notification.permission === 'denied' ? '<b style="color:var(--arancio)">Permesso negato: riattivalo in Impostazioni iPhone → Notifiche → Distributore</b>' : '<button type="button" class="btn secondario" data-a="attiva-numerino">Attiva il numerino</button>'}</div>`;
 }
 
@@ -365,10 +365,10 @@ function benvenuto() {
   return `<div class="benvenuto carta" style="background:none;gap:16px">
     <img src="icone/icona-192.png" alt="">
     <h1>Distributore</h1>
-    <p class="tenue" style="margin:0;font-size:16px">Prendi i tuoi dati da Google Drive: sono gli stessi del telefono (o del PC) e da qui in poi lavori sempre su quelli.</p>
+    <p class="tenue" style="margin:0;font-size:16px">Gli stessi dati del telefono, da Google Drive.</p>
     ${drive.clientId ? '' : `<div class="campo" style="width:100%;text-align:left"><label for="client-benv">Codice client di Google</label>
       <input id="client-benv" type="text" placeholder="….apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <small class="tenue">Lo trovi sull'altro dispositivo in Altro → Google Drive: copialo e incollalo qui (solo la prima volta).</small></div>`}
+      <small class="tenue">Lo trovi in Altro → Google Drive sull'altro dispositivo.</small></div>`}
     <button class="btn" type="button" data-a="dati-da-drive" style="width:100%">Prendi i dati da Google Drive</button>
     <p class="tenue" style="margin:8px 0 0;font-size:14px">Oppure carica un file di dati o un backup:</p>
     <label class="btn vuoto" style="width:100%">Carica i dati<input type="file" accept=".json,application/json" data-file="dati" class="nascosto"></label>
@@ -378,10 +378,10 @@ function benvenuto() {
 
 function cartaDrive() {
   const d = ui.drive;
-  if (!drive.clientId) return `<button type="button" class="drive attenzione" data-a="vai-altro"><span class="icona">${ico.aggiorna}</span><span class="corpo" style="flex-grow:1;display:flex;flex-direction:column"><b>Collega Google Drive</b><small class="tenue">Per prendere gli ZIP da soli · Altro → Google Drive</small></span>${ico.freccia}</button>`;
+  if (!drive.clientId) return `<button type="button" class="drive attenzione" data-a="vai-altro"><span class="icona">${ico.aggiorna}</span><span class="corpo" style="flex-grow:1;display:flex;flex-direction:column"><b>Collega Google Drive</b><small class="tenue">Per gli ZIP automatici</small></span>${ico.freccia}</button>`;
   const gira = d.stato === 'lavoro' ? ' gira' : '';
   const titolo = d.msg || 'Google Drive';
-  const sotto = d.stato === 'accedi' && daSalvare() ? 'Hai modifiche non ancora su Drive: tocca per salvarle' : d.sotto || (d.stato === 'accedi' ? 'Un tocco e importa gli ZIP nuovi' : '');
+  const sotto = d.stato === 'accedi' && daSalvare() ? 'Da salvare su Drive: tocca' : d.sotto || (d.stato === 'accedi' ? 'Un tocco e importa gli ZIP nuovi' : '');
   const azione = d.stato === 'accedi' ? 'accedi' : 'apri-drive';
   return `<button type="button" class="drive${d.stato === 'errore' || d.stato === 'accedi' ? ' attenzione' : ''}" data-a="${azione}">
     <span class="icona"><span class="${gira}" style="display:grid">${ico.aggiorna}</span></span>
@@ -417,7 +417,7 @@ function strisciaZip() {
       return `<button type="button" class="tile ${x.stato}${zero ? ' zero' : ''}${x.giorno === ieri ? ' ieri' : ''}" data-a="giorno-zip" data-giorno="${x.giorno}" aria-label="${GIORNI[new Date(x.giorno + 'T12:00').getDay()]} ${isoIta(x.giorno)}: ${x.stato}">
         <span class="sg">${SIGLE[new Date(x.giorno + 'T12:00').getDay()]}</span><b class="nr">${Number(x.giorno.slice(8))}</b>
         ${distributorino(zero ? 'zero' : x.stato)}<span class="pz">${zero ? 'vuoto' : x.zip.length ? num(pezzi) : x.stato === 'manca' ? 'manca' : '—'}</span></button>`;
-    }).join('')}</div>` : '<small class="tenue">Il rifornimento ha coperto tutti gli ZIP: domani compare il primo giorno nuovo.</small>'}
+    }).join('')}</div>` : '<small class="tenue">Tutto coperto.</small>'}
   </section>`;
 }
 
@@ -426,8 +426,8 @@ function esitiNonVisti() {
   if (!e.length) return '';
   return e.map((x) => { const rr = g.s.controlli.filter((r) => r.stato === 'chiuso' && r.data === x.data);
     return `<div class="carta ${x.ammanchi.length ? 'avviso-carta' : ''}">
-    <b>Controllo sul posto del ${isoIta(x.data)}: è arrivato lo ZIP</b>
-    <small class="tenue">${x.ammanchi.length ? `${x.ammanchi.length} ${x.ammanchi.length === 1 ? 'articolo con ammanco' : 'articoli con ammanco'}, gli altri spiegati dai prelievi.` : 'Tutto spiegato dai prelievi: nessun ammanco.'}</small>
+    <b>Verifica del ${isoIta(x.data)} · ZIP arrivato</b>
+    <small class="tenue">${x.ammanchi.length ? `${x.ammanchi.length} con ammanco` : 'Nessun ammanco.'}</small>
     ${rr.length ? tabellaControllo(rr, true) : ''}
     <button type="button" class="btn vuoto piccolo" data-a="esito-visto" data-data="${x.data}">Ok, visto</button></div>`; }).join('');
 }
@@ -449,12 +449,12 @@ function riepilogoAmmanchi() {
   return `<h2>Riepilogo ammanchi</h2>
   <div class="carta">
     <div class="numeri"><div><strong style="color:${qm.persi ? 'var(--arancio)' : 'var(--verde)'}">${num(qm.persi)}</strong><small>persi a ${MESI[Number(mese.slice(5)) - 1]}</small></div><div><strong>${num(tot)}</strong><small>persi in tutto</small></div><div><strong>${totSegn ? Math.round((totSegn - tot) * 100 / totSegn) : 100}%</strong><small>spiegati dagli ZIP</small></div></div>
-    <small class="tenue">Su ${num(totSegn)} pezzi segnati nei controlli, ${num(totSegn - tot)} erano prelievi registrati (si sono annullati con lo ZIP) e ${num(tot)} sono mancati davvero: furti, perdite o errori.</small>
+    <small class="tenue">${num(totSegn)} segnati · ${num(totSegn - tot)} nello ZIP · <b style="color:var(--testo)">${num(tot)} mancanti</b></small>
     <div class="ct-tab"><div class="ct-riga ct-testa"><span>Mese</span><span>Controlli</span><span>Segnati</span><span>Persi</span></div>
       ${Object.keys(perMese).sort().reverse().slice(0, 6).map((m) => { const x = perMese[m]; return `<div class="ct-riga"><span class="ct-art"><b>${nomeMese(m)}</b></span><b>${x.giorni.size}</b><b>${x.segnati}</b><b style="color:${x.persi ? 'var(--arancio)' : 'var(--verde)'}">${x.persi ? '−' + x.persi : '0'}</b></div>`; }).join('')}</div>
     ${top.length ? `<b style="margin-top:6px">Articoli che spariscono più spesso</b>
     <div class="ct-tab"><div class="ct-riga ct-testa"><span>Articolo</span><span>Volte</span><span>Persi</span><span>Ultima</span></div>
-      ${top.map((x) => `<div class="ct-riga"><span class="ct-art"><b>${esc(x.codice)}</b><small class="tenue taglia">${esc(g.prodotto(x.codice)?.descrizione || '')}</small></span><b>${x.volte}</b><b style="color:var(--arancio)">−${x.pezzi}</b><small class="tenue" style="text-align:center">${isoIta(x.ultima).slice(0, 5)}</small></div>`).join('')}</div>` : '<small class="tenue">Nessun ammanco finora: tutto quello che hai segnato è stato spiegato dagli ZIP.</small>'}
+      ${top.map((x) => `<div class="ct-riga"><span class="ct-art"><b>${esc(x.codice)}</b><small class="tenue taglia">${esc(g.prodotto(x.codice)?.descrizione || '')}</small></span><b>${x.volte}</b><b style="color:var(--arancio)">−${x.pezzi}</b><small class="tenue" style="text-align:center">${isoIta(x.ultima).slice(0, 5)}</small></div>`).join('')}</div>` : '<small class="tenue">Nessun ammanco.</small>'}
   </div>`;
 }
 
@@ -465,7 +465,7 @@ function tabellaConfronto(righe) {
     const diff = amm ? `<b style="color:var(--arancio)">−${amm}</b>` : dopo ? `<b style="color:var(--tenue)">+${dopo}</b>` : '<b style="color:var(--verde)">=</b>';
     return `<div class="ct-riga"><span class="ct-art"><b>${esc(r.codice)}</b><small class="tenue taglia">${esc(g.prodotto(r.codice)?.descrizione || '')}</small></span><b>${r.mancanti}</b><b>${z}</b>${diff}</div>`; }).join('');
   return `<div class="ct-tab"><div class="ct-riga ct-testa"><span>Articolo</span><span>Segnati</span><span>ZIP</span><span>Diff.</span></div>${corpo}</div>
-  <small class="tenue"><b style="color:var(--verde)">=</b> tutto spiegato dai prelievi · <b style="color:var(--arancio)">−</b> persi (mancavano senza prelievo) · <b>+</b> presi dopo il tuo controllo, nello stesso giorno.</small>`;
+  <small class="tenue"><b style="color:var(--verde)">=</b> ok · <b style="color:var(--arancio)">−</b> persi · <b>+</b> presi dopo</small>`;
 }
 
 // Tabella del controllo sul posto: cosa hai segnato, cosa ha trovato lo ZIP, cosa resta
@@ -475,14 +475,14 @@ function tabellaControllo(righe, chiuso) {
     return `<div class="ct-riga"><span class="ct-art"><b>${esc(r.codice)}</b><small class="tenue taglia">${esc(g.prodotto(r.codice)?.descrizione || '')}</small></span>
       <b>${r.mancanti}</b><b>${nz}</b>${chiuso ? `<b style="color:${r.ammanco ? 'var(--arancio)' : 'var(--verde)'}">${r.ammanco ? '−' + r.ammanco : '0'}</b>` : '<span></span>'}</div>`; }).join('');
   const piede = chiuso
-    ? 'Nello ZIP = prelievi registrati, quindi spiegati. Ammanco = mancavano senza prelievo: li ho tolti dal distributore. In tutti e due i casi i pezzi restano <b>una volta sola</b> nel rifornimento da preparare.'
-    : 'Quando arriva lo ZIP, i pezzi che trova come prelievo sono spiegati; quelli che non trova diventano ammanco. Nel rifornimento restano comunque una volta sola.';
+    ? 'Nello ZIP = prelievo registrato. Ammanco = mancava senza prelievo.'
+    : 'Con lo ZIP vedi cosa era prelievo e cosa ammanco.';
   return `<div class="ct-tab"><div class="ct-riga ct-testa"><span>Articolo</span>${intest}</div>${corpo}</div><small class="tenue">${piede}</small>`;
 }
 
 function testoCtrl() {
   const r = Object.values(ui.controllo.righe), t = r.reduce((a, b) => a + b, 0);
-  return r.length ? `Salva il controllo · ${r.length} ${r.length === 1 ? 'articolo' : 'articoli'}, ${t} pezzi` : 'Schiaccia + sugli articoli che mancano';
+  return r.length ? `Salva il controllo · ${r.length} ${r.length === 1 ? 'articolo' : 'articoli'}, ${t} pezzi` : 'Premi + su quelli che mancano';
 }
 
 function controllo() {
@@ -498,19 +498,19 @@ function controllo() {
   const testa = `<h1>Verifica</h1>
   <div class="segmenti ver-tab">${TAB.map(([k, t, n]) => `<button type="button" data-a="ver-tab" data-v="${k}" aria-pressed="${tab === k}">${t}${n ? `<i class="tab-n">${n}</i>` : ''}</button>`).join('')}</div>`;
   if (tab === 'attesa') return `${testa}
-  <div class="tenue">Controlli salvati che aspettano lo ZIP del loro giorno (di solito arriva la mattina dopo). I pezzi sono già nel rifornimento da preparare.</div>
+  <div class="tenue">In attesa dello ZIP. I pezzi sono già nel rifornimento.</div>
   ${attesa.length ? `${attesa.map((a) => `<div class="carta"><div class="riga-titolo" style="align-items:center"><b>${GIORNI[new Date(a.data + 'T12:00').getDay()]} ${isoIta(a.data)}</b><span class="cons fermo">aspetto lo ZIP</span></div>
-    <small class="tenue">Aspetto lo ZIP del ${isoIta(a.data)} (di solito arriva la mattina dopo). Intanto questi pezzi sono già nel rifornimento da preparare.</small>
+    <small class="tenue">Aspetto lo ZIP del ${isoIta(a.data)} · già nel rifornimento</small>
     ${tabellaControllo(a.righe, false)}
-    <div class="affianca"><button type="button" class="btn vuoto piccolo" data-a="ctrl-modifica" data-data="${a.data}">Modifica</button><button type="button" class="btn pericolo piccolo" data-a="ctrl-elimina" data-data="${a.data}">Elimina</button></div></div>`).join('')}` : '<div class="carta"><b>Niente in attesa</b><small class="tenue">Tutti i controlli sono già stati confrontati con lo ZIP.</small></div>'}`;
+    <div class="affianca"><button type="button" class="btn vuoto piccolo" data-a="ctrl-modifica" data-data="${a.data}">Modifica</button><button type="button" class="btn pericolo piccolo" data-a="ctrl-elimina" data-data="${a.data}">Elimina</button></div></div>`).join('')}` : '<div class="carta"><b>Niente in attesa</b><small class="tenue">Niente in attesa.</small></div>'}`;
   if (tab === 'storico') {
     const giorni = [...new Set(chiusi.map((r) => r.data))].sort().reverse();
     return `${testa}
-  <div class="tenue">Ogni controllo confrontato con lo ZIP del suo giorno: quanto hai segnato tu, quanto ha prelevato lo ZIP e la differenza.</div>
+  <div class="tenue">Segnato da te contro ZIP.</div>
   ${giorni.length ? giorni.map((d) => { const rr = chiusi.filter((r) => r.data === d), amm = rr.reduce((t, r) => t + (r.ammanco || 0), 0), seg = rr.reduce((t, r) => t + r.mancanti, 0);
     return `<div class="carta"><div class="riga-titolo" style="align-items:center"><b>${GIORNI[new Date(d + 'T12:00').getDay()]} ${isoIta(d)}</b>${amm ? `<span class="cons su">${amm} ${amm === 1 ? 'perso' : 'persi'}</span>` : '<span class="cons giu">tutto spiegato</span>'}</div>
-      <small class="tenue">${seg} pezzi segnati su ${rr.length} ${rr.length === 1 ? 'articolo' : 'articoli'} · ZIP del ${isoIta(d)}</small>${tabellaConfronto(rr)}</div>`; }).join('')
-    : '<div class="carta"><b>Nessun controllo chiuso</b><small class="tenue">Quando arriva lo ZIP del giorno di un controllo, lo trovi qui.</small></div>'}`;
+      <small class="tenue">${seg} segnati · ${rr.length} ${rr.length === 1 ? 'articolo' : 'articoli'}</small>${tabellaConfronto(rr)}</div>`; }).join('')
+    : '<div class="carta"><b>Nessun controllo chiuso</b><small class="tenue">Ancora nessun confronto.</small></div>'}`;
   }
   if (tab === 'ammanchi') {
     const reg = chiusi.filter((r) => r.ammanco > 0).sort((a, b) => b.data.localeCompare(a.data));
@@ -520,11 +520,11 @@ function controllo() {
   <div class="lista">${reg.map((r) => `<button type="button" class="voce" data-a="articolo" data-codice="${esc(r.codice)}"><span class="corpo"><b>${esc(r.codice)}</b><small class="tenue taglia">${esc(g.prodotto(r.codice)?.descrizione || '')}</small><small class="tenue">${GIORNI[new Date(r.data + 'T12:00').getDay()]} ${isoIta(r.data)} · segnati ${r.mancanti}, nello ZIP ${r.prelevati ?? r.mancanti - r.ammanco}</small></span><b style="color:var(--arancio);font-size:18px">−${r.ammanco}</b></button>`).join('') || '<div class="voce"><small class="tenue">Nessun pezzo perso finora.</small></div>'}</div>`;
   }
   return `${testa}
-  <div class="tenue">Al distributore segna i pezzi che mancano, con il lettore o con + e −. Vanno subito nel rifornimento; quando arriva lo ZIP di quel giorno vedi cosa era un prelievo e cosa è perso.</div>
+  <div class="tenue">Segna i pezzi che mancano: vanno subito nel rifornimento.</div>
   <div class="carta">
     <div class="campo"><label for="ctrl-data">Giorno del controllo</label><input id="ctrl-data" type="date" value="${c.data}" data-a-cambio="ctrl-data"></div>
   </div>
-  <button type="button" class="btn modo-barcode" data-a="ctrl-barcode">${ico.barcode} Barcode <small>leggi e scrivi i pezzi, uno dopo l'altro</small></button>
+  <button type="button" class="btn modo-barcode" data-a="ctrl-barcode">${ico.barcode} Barcode <small>leggi in fila</small></button>
   <div class="cerca-riga"><div class="campo" style="flex:1"><input id="ctrl-cerca" type="search" placeholder="Cerca codice o descrizione…" autocomplete="off" aria-label="Cerca articolo"></div>
     <button type="button" class="scan" data-a="scan" data-dove="controllo" aria-label="Cerca con il barcode">${ico.barcode}</button></div>
   <div class="lista" id="ctrl-lista">${codici.map((k) => { const q = c.righe[k] || 0; return `<div class="ctrl-riga ${q ? 'segnato' : ''}" data-cerca="${esc(chiave(k + ' ' + g.prodotto(k).descrizione))}" data-codice="${esc(k)}">
@@ -609,8 +609,8 @@ function oggi() {
   const zd = zu ? g.dettaglioZip(zu.nome) : null;
   const manc = giro.mancanti;
   const gg = (x) => isoIta(x).slice(0, 5);
-  const frase = manc.length ? `Mancano gli ZIP ${manc.length === 1 ? 'del ' + gg(manc[0]) : 'di ' + manc.length + ' giorni (' + manc.map(gg).join(', ') + ')'}. Da riportare ${num(pezziBozza)} pezzi.`
-    : pezziBozza ? `Tutti gli ZIP ci sono. Da riportare ${num(pezziBozza)} pezzi di ${bozza.length} articoli.` : 'Tutto in ordine: niente da riportare.';
+  const frase = manc.length ? `Mancano ${manc.length === 1 ? 'lo ZIP del ' + gg(manc[0]) : manc.length + ' ZIP (dal ' + gg(manc[0]) + ')'} · da riportare ${num(pezziBozza)} pezzi`
+    : pezziBozza ? `Da riportare ${num(pezziBozza)} pezzi · ${bozza.length} articoli` : 'Tutto in ordine.';
   const top = giro.righe.slice(0, 10), podio = top.slice(0, 3), resto = top.slice(3), maxR = Math.max(1, ...resto.map((r) => r.totale));
   const gradino = (r, pos) => r ? `<button type="button" class="gradino g${pos}" data-a="articolo" data-codice="${esc(r.codice)}"><span class="medaglia">${pos}</span><b>${esc(r.codice)}</b><small>${esc(r.descrizione)}</small><strong>${num(r.totale)}</strong><i></i></button>` : '<span></span>';
   return `
@@ -630,7 +630,7 @@ function oggi() {
   </section>
   ${cartaDrive()}
   ${listaCaricamento()}
-  ${sosp ? `<button type="button" class="drive attenzione" data-a="apri-drive"><span class="icona" style="background:#8a5a2a">!</span><span style="flex-grow:1;display:flex;flex-direction:column"><b>${sosp} ${sosp === 1 ? 'riga' : 'righe'} da abbinare</b><small class="tenue">Non entrano nel rifornimento finché non scegli il codice AS400</small></span>${ico.freccia}</button>` : ''}
+  ${sosp ? `<button type="button" class="drive attenzione" data-a="apri-drive"><span class="icona" style="background:#8a5a2a">!</span><span style="flex-grow:1;display:flex;flex-direction:column"><b>${sosp} ${sosp === 1 ? 'riga' : 'righe'} da abbinare</b><small class="tenue">Scegli il codice AS400</small></span>${ico.freccia}</button>` : ''}
   ${esitiNonVisti()}
   ${strisciaZip()}
   ${(() => { const su = g.aRischio(); return su.length ? `<button type="button" class="drive consigli-oggi" data-a="apri-app" data-pagina="tendenze"><span class="icona" style="background:#ff9f0a"><svg class="ico" viewBox="0 0 24 24" style="stroke:#fff">${L.trend}</svg></span><span class="corpo" style="flex-grow:1;display:flex;flex-direction:column;min-width:0"><b>${su.length} ${su.length === 1 ? 'articolo rischia' : 'articoli rischiano'} di restare senza</b><small class="tenue taglia">${su.slice(0, 3).map((r) => `${esc(r.codice)} +${r.extra}`).join(' · ')} · porta giù di più</small></span>${ico.freccia}</button>` : ''; })()}
@@ -652,8 +652,8 @@ function oggi() {
 function testoFonte(manca, mag) {
   const dal = Math.min(manca, Math.max(0, mag || 0)), nuovi = manca - dal;
   if (!dal) return `Mancano ${num(manca)} per il pieno`;
-  if (!nuovi) return `Mancano ${num(manca)} per il pieno · se non li porti li prendo dal magazzino, ne ${mag - dal === 1 ? 'resta' : 'restano'} ${num(mag - dal)}`;
-  return `Mancano ${num(manca)} · ${num(dal)} li può dare il magazzino, ${num(nuovi)} da portare nuovi`;
+  if (!nuovi) return `−${num(manca)} · dal magazzino, ne ${mag - dal === 1 ? 'resta' : 'restano'} ${num(mag - dal)}`;
+  return `−${num(manca)} · ${num(dal)} dal magazzino, ${num(nuovi)} nuovi`;
 }
 
 function articoli() {
@@ -675,13 +675,13 @@ function articoli() {
     const pieno = c ? Math.max(0, Math.min(100, Math.round(p.quantita * 100 / c))) : 0;
     const ultimo = ultimoPrelievo(p.codice);
     const manca = c != null ? Math.max(0, c - p.quantita) : 0;
-    const stato = c == null ? '<span class="tenue">Carico completo non impostato: aprilo e scegli Modifica</span>'
+    const stato = c == null ? '<span class="tenue">Carico completo da impostare</span>'
       : !manca ? '<span style="color:var(--verde)">Distributore pieno</span>'
-      : p.quantita <= 0 && p.magazzino > 0 ? `<span style="color:var(--arancio)">Distributore vuoto: adesso i pezzi escono dal magazzino</span>`
+      : p.quantita <= 0 && p.magazzino > 0 ? `<span style="color:var(--arancio)">Vuoto: esce dal magazzino</span>`
       : p.magazzino > 0 ? `<span style="color:var(--tenue)">${testoFonte(manca, p.magazzino)}</span>`
       : p.quantita <= 0 ? `<span style="color:var(--rosso)">Distributore vuoto e magazzino vuoto</span>`
-      : p.sotto ? `<span style="color:var(--arancio)">Mancano ${num(manca)} per il pieno · sotto la scorta minima</span>`
-      : `<span style="color:var(--tenue)">Mancano ${num(manca)} per il pieno: tornano con il rifornimento</span>`;
+      : p.sotto ? `<span style="color:var(--arancio)">−${num(manca)} · sotto scorta</span>`
+      : `<span style="color:var(--tenue)">−${num(manca)} per il pieno</span>`;
     return `<button type="button" class="articolo${p.sotto ? ' sotto' : ''}${p.negativo ? ' negativo' : ''}" data-a="articolo" data-codice="${esc(p.codice)}">
       <span class="testa"><span style="display:flex;flex-direction:column;min-width:0"><b style="font-size:16px">${esc(p.codice)}</b><small class="tenue">${esc(p.descrizione)}</small></span>
       ${giroArt[p.codice] ? `<span class="prel"><small>prelevati</small><b>${num(giroArt[p.codice])}</b></span>` : ''}</span>
@@ -748,7 +748,7 @@ function preparaRifornimento() {
   return `
   <div><h1>Rifornimento</h1><div class="sopra">${per ? esc(per) + ' · ' : ''}${attive.length} articoli · <b style="color:var(--rosa)">${num(pezzi)} pezzi</b></div></div>
   <div class="ordina"><span>Ordina</span>${[['codice', 'Per codice'], ['pezzi', 'Più pezzi prima'], ['descrizione', 'Per descrizione']].map(([v, t]) => `<button type="button" class="chip" data-a="ordine-rif" data-v="${v}" aria-pressed="${(ui.ordineRif || 'codice') === v}">${t}</button>`).join('')}</div>
-  ${oltre || spira ? `<div class="carta ${spira ? 'avviso-carta' : ''}">${oltre ? `<div class="tenue">Per <b style="color:var(--testo)">${oltre}</b> ${oltre === 1 ? 'articolo' : 'articoli'} il distributore è già pieno: i pezzi riportati vanno a ripristinare il magazzino.</div>` : ''}${spira ? `<div><b>${spira}</b> ${spira === 1 ? 'quantità non è' : 'quantità non sono'} multipl${spira === 1 ? 'a' : 'e'} dei pezzi per spira.</div>` : ''}</div>` : ''}
+  ${oltre || spira ? `<div class="carta ${spira ? 'avviso-carta' : ''}">${oltre ? `<div class="tenue">Per <b style="color:var(--testo)">${oltre}</b> ${oltre === 1 ? 'articolo' : 'articoli'} distributore già pieno: il resto va in magazzino.</div>` : ''}${spira ? `<div><b>${spira}</b> ${spira === 1 ? 'quantità non è' : 'quantità non sono'} multipl${spira === 1 ? 'a' : 'e'} dei pezzi per spira.</div>` : ''}</div>` : ''}
   ${righe.length ? `<div class="lista">${righe.map((b) => `
     <div class="rif ${b.quantita ? '' : 'spento'}"><div class="corpo" role="button" tabindex="0" data-a="articolo" data-codice="${esc(b.codice)}" style="text-align:left;padding:4px 0;cursor:pointer">
         <span class="rif-testa"><b>${esc(b.codice)}</b>${(() => { const m = g.prodotto(b.codice)?.magazzino || 0; return `<span class="mag-chip ${m ? (m >= b.quantita && b.quantita ? 'tanti' : 'si') : 'no'}">mag. ${num(m)}</span>`; })()}</span><small class="tenue taglia">${esc(b.descrizione)}</small>
@@ -756,18 +756,18 @@ function preparaRifornimento() {
         <small class="tenue">ora ${b.ora ?? '—'}${b.carico != null ? ` → <b style="color:${b.oltre ? 'var(--arancio)' : 'var(--testo)'}">${b.dopo - (b.sospesi || 0) + (b.dal_magazzino || 0)}</b> / ${b.carico}` : ''}${b.dal_magazzino ? ` · <b style="color:var(--testo)">${b.quantita ? `il resto (${b.dal_magazzino}) dal magazzino` : `${b.dal_magazzino} dal magazzino`}</b>` : ''}${b.oltre ? ` · +${b.eccesso} in mag.` : ''}${b.sospesi ? ` · ${b.sospesi} dal controllo, li scala lo ZIP` : ''}${b.modificata ? ` · proposti ${b.proposta}` : ''}${b.blister ? ` · blister da ${b.blister}` : ''}${b.fuori_spira ? ` · <b style="color:var(--arancio)">spira da ${b.spira}</b>` : ''}</small></div>
       <button type="button" class="passo" aria-label="${passoSpira(b.codice)} in meno per ${esc(b.codice)}" data-a="meno" data-codice="${esc(b.codice)}">−</button>
       <span class="n">${b.quantita}${passoSpira(b.codice) > 1 ? `<small>± ${passoSpira(b.codice)}</small>` : ''}</span>
-      <button type="button" class="passo piu" aria-label="${passoSpira(b.codice)} in più per ${esc(b.codice)}" data-a="piu" data-codice="${esc(b.codice)}">+</button></div>`).join('')}</div>` : '<div class="vuoto-msg">Niente da rifornire: i prelievi dei prossimi ZIP compariranno qui.</div>'}
+      <button type="button" class="passo piu" aria-label="${passoSpira(b.codice)} in più per ${esc(b.codice)}" data-a="piu" data-codice="${esc(b.codice)}">+</button></div>`).join('')}</div>` : '<div class="vuoto-msg">Niente da rifornire.</div>'}
   <button type="button" class="btn vuoto piccolo" data-a="aggiungi-rif">+ Aggiungi un articolo a mano</button>
   ${(() => {
     // fuori lista: articoli che al rifornimento riempio dallo scaffale (non porti pezzi nuovi)
     const vis = new Set(righe.map((b) => b.codice));
     const fuori = g.riempimentiDaMagazzino().filter((x) => !vis.has(x.codice));
-    return fuori.length ? `<div class="carta"><b>Dal magazzino, quando registri</b><small class="tenue">Non porti pezzi nuovi: per riempire il distributore li prendo dallo scaffale.</small>
+    return fuori.length ? `<div class="carta"><b>Dal magazzino, quando registri</b><small class="tenue">Riempio dallo scaffale.</small>
       <div class="tenue">${fuori.map((x) => `<b style="color:var(--testo)">${esc(x.codice)}</b> ${esc(x.descrizione)} · ${x.dal_magazzino}`).join('<br>')}</div></div>` : '';
   })()}
-  ${attive.length ? `<button type="button" class="stampa prepara" data-a="stampa-fatto"><b>${num(attive.reduce((t, b) => t + b.quantita, 0))}</b><span>Stampa PDF e registra<small>con i barcode · il giro riparte da zero</small></span>${ico.mail}</button>`
+  ${attive.length ? `<button type="button" class="stampa prepara" data-a="stampa-fatto"><b>${num(attive.reduce((t, b) => t + b.quantita, 0))}</b><span>Stampa PDF e registra<small>con i barcode</small></span>${ico.mail}</button>`
     : g.riempimentiDaMagazzino().length ? `<button type="button" class="stampa prepara" data-a="stampa-fatto"><b>${num(g.riempimentiDaMagazzino().reduce((t, x) => t + x.dal_magazzino, 0))}</b><span>Registra dal magazzino<small>niente pezzi nuovi · il distributore torna pieno</small></span>${ico.ok}</button>` : ''}
-  ${(() => { const ev = g.eventiRifornimento(); return ev.length ? `<h2>Rifornimenti fatti</h2><div class="tenue">Per tornare indietro: "Ripristina da qui" disfa quel rifornimento e quelli dopo. I loro ZIP tornano liberi e i pezzi tornano da riportare; quello che c'è prima resta solo nello storico.</div>
+  ${(() => { const ev = g.eventiRifornimento(); return ev.length ? `<h2>Rifornimenti fatti</h2><div class="tenue">"Ripristina da qui" disfa quel rifornimento e i successivi.</div>
     <div class="lista">${ev.slice(0, 10).map((e) => `<div class="voce"><span class="corpo"><b>${isoIta(e.data_ora.slice(0, 10))} alle ${e.data_ora.slice(11, 16)}</b><small>${e.articoli} articoli · ${num(e.pezzi)} pezzi${e.app ? '' : ' · fatto col programma'}</small></span>
       ${e.app ? `<button type="button" class="btn vuoto piccolo" data-a="ripdf" data-chiave="${esc(e.chiave)}">PDF</button>` : ''}${e.app ? `<button type="button" class="btn vuoto piccolo" data-a="ripristina-da" data-chiave="${esc(e.chiave)}">Ripristina da qui</button>` : ''}</div>`).join('')}</div>` : ''; })()}`;
 }
@@ -794,14 +794,14 @@ function calendario() {
     <b style="font-size:18px;text-transform:capitalize">${meseNome}</b><button type="button" class="btn vuoto piccolo" data-a="mese" data-d="1" aria-label="Mese dopo">›</button></div>
   <div class="calendario"><span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span>${celle}</div>
   <div class="legenda"><span><i class="verde"></i>ZIP da riportare</span><span><i class="rossa"></i>già riportato</span><span><i class="manca"></i>ZIP mancante</span></div>
-  <small class="tenue">Il giorno è quello dei prelievi. Tocca un giorno per la distinta: articoli e pezzi.</small>`;
+  <small class="tenue">Tocca un giorno per la distinta.</small>`;
 }
 
 function magazzino() {
   const art = Object.values(g.s.prodotti).filter((p) => p.magazzino > 0).sort((a, b) => b.magazzino - a.magazzino || a.codice.localeCompare(b.codice));
   const tot = art.reduce((t, p) => t + p.magazzino, 0);
   return `<h1>Magazzino</h1>
-  <div class="tenue">Solo gli articoli che hanno pezzi sullo scaffale. Tocca un articolo per vederlo o correggerlo.</div>
+  <div class="tenue">Articoli con pezzi sullo scaffale.</div>
   <div class="numeri"><div><span>Articoli</span><strong>${num(art.length)}</strong></div><div><span>Pezzi sullo scaffale</span><strong style="color:var(--viola)">${num(tot)}</strong></div></div>
   <div class="lista">${art.map((p) => `<button type="button" class="voce" data-a="articolo" data-codice="${esc(p.codice)}"><span class="corpo"><b>${esc(p.codice)}</b><small class="tenue taglia">${esc(p.descrizione)}</small><small class="tenue">nel distributore ${num(p.quantita)}${p.carico_completo != null ? ` / ${num(p.carico_completo)}` : ''}</small></span><span class="mag-n"><b>${num(p.magazzino)}</b><small>in magazzino</small></span></button>`).join('') || '<div class="voce"><small class="tenue">Nessun articolo in magazzino.</small></div>'}</div>`;
 }
@@ -830,27 +830,27 @@ function tendenze() {
   const pc = (n) => `${n > 0 ? '+' : ''}${n}%`;
   const riga = (a) => { const p = g.prodotto(a.codice) || {};
     return `<button type="button" class="tend" data-a="articolo" data-codice="${esc(a.codice)}">
-      <span class="tend-corpo"><b>${esc(a.codice)}</b><small class="tenue taglia">${esc(p.descrizione || '')}</small><small class="tenue">${num(a.u10)} pezzi negli ultimi 10 giorni · ${num(a.p10)} nei 10 prima</small></span>
+      <span class="tend-corpo"><b>${esc(a.codice)}</b><small class="tenue taglia">${esc(p.descrizione || '')}</small><small class="tenue">${num(a.u10)} ora · ${num(a.p10)} prima</small></span>
       <span class="tend-perc ${a.sale ? 'su' : a.scende ? 'giu' : ''}">${pc(a.perc)}</span></button>`; };
   return `
   <h1>Tendenze</h1>
-  <div class="tenue">Quanto girano gli articoli negli ultimi 10 giorni rispetto ai 10 giorni prima. In cima, quelli che rischiano di finire prima del prossimo rifornimento.</div>
+  <div class="tenue">Ultimi 10 giorni contro i 10 prima.</div>
   <div class="carta tend-tot"><div class="riga-titolo"><b>Tutto il distributore</b><span class="tend-perc ${sOra > sPrima ? 'su' : sOra < sPrima ? 'giu' : ''}">${sPrima ? pc(Math.round((sOra / sPrima - 1) * 100)) : '—'}</span></div>
     ${barre}
     <div class="legenda"><span><i class="prima"></i>10 giorni prima: <b style="color:var(--testo)">${num(sPrima)}</b></span><span><i class="ora"></i>ultimi 10: <b style="color:var(--testo)">${num(sOra)}</b></span></div></div>
   <h2>Rischiano di restare senza</h2>
-  <div class="tenue">Al ritmo degli ultimi 10 giorni, quanto serve fino al prossimo rifornimento (circa ${g.giorniTraRifornimenti()} giorni) contro quello che hai: distributore pieno più magazzino. Solo qui conviene portare giù di più.</div>
+  <div class="tenue">Pieno + magazzino non bastano per i prossimi ${g.giorniTraRifornimenti()} giorni: porta di più.</div>
   ${(() => { const d = g.durate()[0], giro = g.giorniTraRifornimenti();
-    if (!d) return '<div class="carta fino-al"><small class="tenue">Nessun prelievo negli ultimi 10 giorni: non posso stimare fino a quando sei a posto.</small></div>';
+    if (!d) return '<div class="carta fino-al"><small class="tenue">Nessun prelievo negli ultimi 10 giorni.</small></div>';
     const p = g.prodotto(d.codice) || {}, col = d.giorni <= giro ? 'var(--rosso)' : d.giorni <= giro * 2 ? 'var(--arancio)' : 'var(--verde)';
     const quando = d.giorni > 365 ? 'oltre un anno' : `${GIORNI[new Date(`${d.fine}T12:00:00`).getDay()].toLowerCase()} ${isoIta(d.fine).slice(0, 5)}`;
     return `<button type="button" class="carta fino-al" data-a="articolo" data-codice="${esc(d.codice)}" style="border-left:4px solid ${col}">
-      <small class="tenue">In base ai consumi degli ultimi 10 giorni il distributore è a posto fino a</small>
+      <small class="tenue">A posto fino a</small>
       <b style="color:${col}">${esc(quando)}</b>
-      <small class="tenue">Il primo a finire, contando anche il magazzino, è <b style="color:var(--testo)">${esc(d.codice)}</b> ${esc(p.descrizione || '')}: ${num(d.ci)} nel distributore${d.mag ? ` + ${num(d.mag)} in magazzino` : ''}, circa ${(Math.round(d.alGiorno * 10) / 10).toString().replace('.', ',')} al giorno (${d.giorni} ${d.giorni === 1 ? 'giorno' : 'giorni'}).</small></button>`; })()}
+      <small class="tenue">Primo a finire: <b style="color:var(--testo)">${esc(d.codice)}</b> ${esc(p.descrizione || '')} · ${num(d.ci)}${d.mag ? ` + ${num(d.mag)} mag.` : ''} · ${(Math.round(d.alGiorno * 10) / 10).toString().replace('.', ',')}/giorno</small></button>`; })()}
   <div class="lista">${rischio.map((r) => { const p = g.prodotto(r.codice) || {}; return `<button type="button" class="tend" data-a="articolo" data-codice="${esc(r.codice)}">
-      <span class="tend-corpo"><b>${esc(r.codice)}</b><small class="tenue taglia">${esc(p.descrizione || '')}</small><small class="tenue">servono ${num(r.serve)} in ${r.giorni} giorni · hai ${num(r.hai)} (pieno ${num(p.carico_completo)} + magazzino ${num(p.magazzino || 0)})</small></span>
-      <span class="tend-perc su">+${r.extra}</span></button>`; }).join('') || '<div class="voce"><small class="tenue">Nessun rischio: per tutti gli articoli distributore pieno più magazzino bastano fino al prossimo rifornimento.</small></div>'}</div>
+      <span class="tend-corpo"><b>${esc(r.codice)}</b><small class="tenue taglia">${esc(p.descrizione || '')}</small><small class="tenue">servono ${num(r.serve)} · hai ${num(r.hai)}</small></span>
+      <span class="tend-perc su">+${r.extra}</span></button>`; }).join('') || '<div class="voce"><small class="tenue">Nessun rischio.</small></div>'}</div>
   <h2>Girano di più</h2>
   <div class="lista">${su.map(riga).join('') || '<div class="voce"><small class="tenue">Nessun articolo gira molto più del solito.</small></div>'}</div>
   ${giu.length ? `<h2>Girano di meno</h2><div class="lista">${giu.map(riga).join('')}</div>` : ''}
@@ -865,7 +865,7 @@ function prelievi() {
   const sig = (d) => `${SIG[new Date(d + 'T12:00').getDay()]} ${Number(d.slice(8))}`;
   return `
   <h1>Prelievi dall'ultimo rifornimento</h1>
-  <div class="tenue">Dal ${isoIta(w.inizio)} a ieri. Quando segni il rifornimento come fatto si riparte da zero: i giri precedenti restano nello storico.</div>
+  <div class="tenue">Dal ${isoIta(w.inizio)} a ieri.</div>
   <div class="carta"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">Totale</b><strong style="font-size:28px;color:var(--rosa)">${num(w.totale)} pezzi</strong></div>
     <small class="tenue">${w.zip.length} ZIP da riportare${w.mancanti.length ? ` · <b style="color:var(--rosso)">mancano ${w.mancanti.length} giorni</b>` : ''}</small>
     ${w.giorni.length ? `<div class="grafico">${w.giorni.map((d, i) => `<div><span class="v">${w.perGiorno[i] || ''}</span><span class="b" style="height:${Math.round(w.perGiorno[i] * 100 / max)}%"></span><span class="e">${Number(d.slice(8))}</span></div>`).join('')}</div>` : ''}</div>
@@ -973,7 +973,7 @@ function storico() {
   <div class="st-somme"><div><span>Prelevati</span><strong class="meno">${num(-tot('zip'))}</strong></div><div><span>Riportati</span><strong class="piu-t">${num(tot('rif'))}</strong></div><div><span>Eventi</span><strong>${num(eventi.length)}</strong></div></div>
   <div class="st-barra"><select id="st-mese" data-a-cambio="st-mese" aria-label="Mese"><option value="">Tutti i mesi</option>${mesi.map((m) => `<option value="${m}" ${ui.meseStorico === m ? 'selected' : ''}>${new Date(m + '-15').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</option>`).join('')}</select>
     <button type="button" class="btn vuoto piccolo" data-a="esporta-storico">Esporta</button>${ui.meseStorico ? '<button type="button" class="btn pericolo piccolo" data-a="cancella-mese">Cancella</button>' : ''}</div>
-  ${filtro === 'tutti' ? `<label class="interruttore"><input type="checkbox" data-a-cambio="st-interni" ${interni ? 'checked' : ''}> Mostra anche gli spostamenti tra distributore e magazzino</label>` : ''}
+  ${filtro === 'tutti' ? `<label class="interruttore"><input type="checkbox" data-a-cambio="st-interni" ${interni ? 'checked' : ''}> Mostra spostamenti col magazzino</label>` : ''}
   ${html || '<div class="vuoto-msg">Nessun movimento.</div>'}
   ${eventi.length > mostra.length ? '<button type="button" class="btn vuoto" data-a="altri-storico">Mostra altri</button>' : ''}`;
 }
@@ -1010,7 +1010,7 @@ function altro() {
   <h1>Altro</h1>
   <h2>Ogni giorno</h2>
   <div class="lista">
-    ${voce('tendenze', 'Tendenze', (() => { const n = g.aRischio().length; return n ? `${n} ${n === 1 ? 'articolo rischia' : 'articoli rischiano'} di restare senza` : 'Quanto girano gli articoli e chi rischia di finire'; })())}
+    ${voce('tendenze', 'Tendenze', (() => { const n = g.aRischio().length; return n ? `${n} ${n === 1 ? 'articolo rischia' : 'articoli rischiano'} di restare senza` : 'Consumi e scorte'; })())}
     ${voce('magazzino', 'Magazzino', `${Object.values(g.s.prodotti).filter((p) => p.magazzino > 0).length} articoli con pezzi sullo scaffale`)}
     ${voce('riepilogo', 'Riepilogo della settimana', 'Com\'è andata la settimana scorsa')}
     ${voce('storico', 'Storico', `${num(g.s.movimenti.length)} movimenti · ricerca, mesi, esporta`)}
@@ -1026,8 +1026,8 @@ function altro() {
   </div>
   <h2>Abbinamenti</h2>
   <div class="lista">
-    ${voce('abbinamenti', 'PDF e AS400', `${g.s.abbinamenti.length} descrizioni del PDF collegate ai codici AS400 · aggiungi e modifica`)}
-    ${voce('barcodeab', 'AS400 e barcode', `${Object.values(g.s.prodotti).filter((p) => (p.barcode || []).length).length} di ${Object.keys(g.s.prodotti).length} articoli con il barcode · carica col lettore`)}
+    ${voce('abbinamenti', 'PDF e AS400', `${g.s.abbinamenti.length} abbinamenti`)}
+    ${voce('barcodeab', 'AS400 e barcode', `${Object.values(g.s.prodotti).filter((p) => (p.barcode || []).length).length} di ${Object.keys(g.s.prodotti).length} con barcode`)}
   </div>
   <h2>Impostazioni</h2>
   <div class="lista">
@@ -1045,18 +1045,18 @@ function inventario() {
   const conti = ui.inventario;
   const cambiati = Object.keys(conti).length;
   return `<h1>Inventario</h1>
-  <div class="carta"><b>Foglio d'inventario</b><small class="tenue">PDF A4 in bianco e nero con tutti gli articoli, le giacenze attuali, il barcode e lo spazio per scrivere i conteggi.</small>
+  <div class="carta"><b>Foglio d'inventario</b><small class="tenue">PDF A4 da stampare per contare.</small>
     <button type="button" class="btn secondario" data-a="pdf-inventario">${ico.mail} Crea il foglio e mandalo</button></div>
-  <div class="carta"><b>Conta e correggi</b><small class="tenue">Scrivi quanti pezzi hai in tutto di ogni articolo, solo quelli diversi. Fino al carico completo li metto nel distributore, quelli in più sono magazzino. Applico tutto insieme e finisce nello storico.</small>
+  <div class="carta"><b>Conta e correggi</b><small class="tenue">Scrivi il totale solo di quelli diversi: oltre il carico completo va in magazzino.</small>
     <button type="button" class="btn vuoto" data-a="scan" data-dove="inventario">${ico.barcode} Trova con il barcode</button></div>
   <div class="lista">${el.map((p) => `<div class="inv" data-codice="${esc(p.codice)}"><span class="corpo"><b>${esc(p.codice)}</b><small class="tenue taglia">${esc(p.descrizione)}</small><small class="tenue">adesso ${num(p.quantita + (p.magazzino || 0))}${p.carico_completo != null ? ` · carico ${num(p.carico_completo)}` : ''}</small></span>
     <label class="inv-c"><span>Totale contato</span><input type="number" inputmode="numeric" placeholder="${p.quantita + (p.magazzino || 0)}" value="${esc(conti[p.codice] ?? '')}" id="inv-${esc(p.codice)}" data-inv="${esc(p.codice)}" aria-label="Pezzi contati di ${esc(p.codice)}"></label></div>`).join('')}</div>
   <button type="button" class="btn" data-a="inv-applica" ${cambiati ? '' : 'disabled'}>Applica i conteggi${cambiati ? ` (${cambiati} articoli)` : ''}</button>
   <h2>Scorte minime</h2>
-  <div class="carta"><small class="tenue">Come nel programma: una settimana di consumo medio degli ultimi 30 giorni. Si aggiornano da sole ogni 7 giorni${g.s.scorte_calcolate_il ? ` (ultima volta il ${isoIta(g.s.scorte_calcolate_il)})` : ''}.</small>
+  <div class="carta"><small class="tenue">Una settimana di consumo medio (ultimi 30 giorni), aggiornate ogni 7 giorni${g.s.scorte_calcolate_il ? ` (ultima volta il ${isoIta(g.s.scorte_calcolate_il)})` : ''}.</small>
     <button type="button" class="btn vuoto piccolo" data-a="ricalcola-scorte">Ricalcola adesso</button></div>
   <h2>Azzera</h2>
-  <div class="carta"><small class="tenue">Porta a zero distributore e magazzino di tutti gli articoli (prima faccio un backup). Articoli, abbinamenti e storico restano.</small>
+  <div class="carta"><small class="tenue">Azzera distributore e magazzino. Articoli e storico restano.</small>
     <button type="button" class="btn pericolo piccolo" data-a="azzera">Azzera tutte le giacenze</button></div>`;
 }
 
@@ -1065,7 +1065,7 @@ function zipimportati() {
   const el = ui.zipVecchi ? tutti : tutti.filter((z) => !z.rifornito);
   const vecchi = tutti.length - tutti.filter((z) => !z.rifornito).length;
   return `<h1>ZIP importati</h1>
-  <div class="affianca"><button type="button" class="btn ${ui.zipVecchi ? 'vuoto' : 'secondario'} piccolo" data-a="zip-vecchi" data-v="">Dall'ultimo rifornimento</button><button type="button" class="btn ${ui.zipVecchi ? 'secondario' : 'vuoto'} piccolo" data-a="zip-vecchi" data-v="1">Tutti (+${vecchi} già riportati)</button></div><div class="tenue">Tocca uno ZIP per vederlo riga per riga. Uno ZIP non ancora riportato si può annullare: i pezzi tornano nel distributore, poi lo puoi reimportare.</div>
+  <div class="affianca"><button type="button" class="btn ${ui.zipVecchi ? 'vuoto' : 'secondario'} piccolo" data-a="zip-vecchi" data-v="">Dall'ultimo rifornimento</button><button type="button" class="btn ${ui.zipVecchi ? 'secondario' : 'vuoto'} piccolo" data-a="zip-vecchi" data-v="1">Tutti (+${vecchi} già riportati)</button></div><div class="tenue">Tocca uno ZIP per le righe.</div>
   <div class="lista">${el.map((z) => `<div class="voce"><button type="button" class="corpo" data-a="zip" data-nome="${esc(z.nome)}" style="background:none;border:0;text-align:left;padding:0">
       <b class="taglia" style="${z.eliminato ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(z.nome)}</b>
       <small>${z.dal ? 'prelievi del ' + isoIta(z.dal) : ''} · ${num(g.dettaglioZip(z.nome).pezzi)} pezzi · ${z.eliminato ? '<b style="color:var(--rosso)">annullato</b>' : z.rifornito ? 'riportato' : '<b style="color:var(--verde)">da riportare</b>'}${z.completo === false ? ' · <b style="color:var(--arancio)">da controllare</b>' : ''}</small></button>
@@ -1077,7 +1077,7 @@ function zipimportati() {
 function storicoimporta() {
   const st = g.s.zip.filter((z) => z.storico);
   return `<h1>Importa storico</h1>
-  <div class="tenue">Gli ZIP vecchi servono solo per le statistiche, i grafici e le scorte minime: non toccano giacenze, rifornimento né calendario.</div>
+  <div class="tenue">Solo per statistiche: non toccano le giacenze.</div>
   <div class="carta"><b>Da Google Drive</b>
     <div class="griglia2"><div class="campo"><label for="st-dal">Dal (prelievi)</label><input id="st-dal" type="date"></div><div class="campo"><label for="st-al">Al</label><input id="st-al" type="date"></div></div>
     <button type="button" class="btn secondario" data-a="storico-drive" ${drive.token() ? '' : 'disabled'}>Importa dal Drive</button>
@@ -1089,7 +1089,7 @@ function storicoimporta() {
 }
 
 function ignorate() {
-  return `<h1>Descrizioni ignorate</h1><div class="tenue">Le righe del PDF con queste descrizioni non le conto. Riabilitale se ti servono di nuovo.</div>
+  return `<h1>Descrizioni ignorate</h1><div class="tenue">Righe del PDF non contate.</div>
   <div class="lista">${g.s.ignorate.map((k) => `<div class="voce"><span class="corpo"><b>${esc(k)}</b></span><button type="button" class="btn vuoto piccolo" data-a="riabilita" data-chiave="${esc(k)}">Riabilita</button></div>`).join('') || '<div class="vuoto-msg">Nessuna</div>'}</div>`;
 }
 
@@ -1102,13 +1102,13 @@ function info() {
       ['Google Drive', drive.collegato ? (drive.token() ? 'collegato, accesso valido' : 'collegato, accesso da rinnovare') : 'non collegato'], ['Indirizzo', location.origin + location.pathname],
       ['Dati partiti da', g.s.esportato_da || '—']].map(([a, b]) => `<div class="voce"><span class="corpo"><small>${a}</small><b>${esc(String(b))}</b></span></div>`).join('')}
   </div>
-  <small class="tenue">I dati stanno in questo dispositivo e, se Drive è collegato, nel file Distributore_dati.json del tuo Google Drive. Il programma della web app è pubblico, i dati no.</small>`;
+  <small class="tenue">Dati su questo dispositivo e su Drive. Sono privati.</small>`;
 }
 
 function cartaPonte() {
   const l = linkPonte();
   return `<h2>Link per il PC (senza accedere a Google)</h2>
-  <div class="carta"><small class="tenue">Con il ponte (uno script nel tuo Google) il PC, o un altro telefono, apre l'app con un link e lavora su questi dati senza entrare in Google. Il link vale come una password: chi lo ha vede i dati, e con quello <b>completo</b> può anche modificarli.</small>
+  <div class="carta"><small class="tenue">Il PC apre l'app con un link, senza Google. Il link vale come una password.</small>
     <div class="campo"><label for="ponte-url">Indirizzo dell'App web dello script</label>
       <input id="ponte-url" type="url" value="${esc(l ? l.url : '')}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
     <div class="affianca"><button type="button" class="btn piccolo" data-a="ponte-imposta" ${drive.token() ? '' : 'disabled'}>${l ? 'Aggiorna il ponte' : 'Collega il ponte'}</button>
@@ -1118,14 +1118,14 @@ function cartaPonte() {
         <div class="affianca"><button type="button" class="btn secondario piccolo" data-a="ponte-copia" data-v="completo">Copia</button><button type="button" class="btn vuoto piccolo" data-a="ponte-condividi" data-v="completo">Condividi</button></div></div>
       <div class="ponte-link"><b>Link solo consultazione</b> <small class="tenue">vede tutto, non cambia niente</small>
         <div class="affianca"><button type="button" class="btn secondario piccolo" data-a="ponte-copia" data-v="lettura">Copia</button><button type="button" class="btn vuoto piccolo" data-a="ponte-condividi" data-v="lettura">Condividi</button></div></div>
-      <small class="tenue">"Cambia le chiavi" fa smettere di funzionare i link vecchi: poi rimanda quelli nuovi.</small>` : ''}</div>`;
+      <small class="tenue">"Cambia le chiavi" disattiva i link vecchi.</small>` : ''}</div>`;
 }
 
 function impostazioni() {
   const imp = g.s.impostazioni;
   if (ponte.attivo) return `<h1>Google Drive</h1>
   <div class="carta"><b>${ponte.soloLettura ? 'Solo consultazione' : 'Collegato con il link'}</b>
-    <small class="tenue">Questo dispositivo usa i dati del tuo Google Drive tramite il ponte, senza accedere a Google. ${ponte.soloLettura ? 'Può solo guardare.' : 'Le modifiche vanno su Drive e le vede anche il telefono.'}</small>
+    <small class="tenue">Collegato tramite il ponte. ${ponte.soloLettura ? 'Solo lettura.' : 'Le modifiche vanno su Drive.'}</small>
     <div class="affianca"><button type="button" class="btn secondario piccolo" data-a="controlla">Controlla Drive adesso</button><button type="button" class="btn vuoto piccolo" data-a="ponte-esci">Scollega questo dispositivo</button></div></div>`;
   return `<h1>Google Drive</h1>
   <div class="carta">
@@ -1139,11 +1139,11 @@ function impostazioni() {
     <div class="tenue">Cartella degli ZIP: <b style="color:var(--testo)">${esc(imp.drive_cartella_nome || 'non scelta')}</b></div>
     <button type="button" class="btn vuoto piccolo" data-a="scegli-cartella" ${drive.token() ? '' : 'disabled'}>Scegli la cartella</button>
     <div class="campo"><label for="partenza">Prendi i prelievi a partire dal giorno</label><input id="partenza" type="date" value="${esc(imp.zip_partenza ? piuGiorni(imp.zip_partenza, -1) : '')}" data-a-cambio="partenza"></div>
-    <small class="tenue">È il giorno dei prelievi, come nel calendario. Lo ZIP di un giorno arriva su Drive il giorno dopo: ci penso io. I giorni prima di questa data restano quelli importati dal programma del PC.</small>
+    <small class="tenue">Giorno dei prelievi. Prima di questa data valgono i dati del vecchio programma.</small>
     <button type="button" class="btn secondario piccolo" data-a="controlla">Controlla Drive adesso</button>
   </div>
   <h2>File per i colleghi</h2>
-  <div class="carta"><small class="tenue">Nel tuo Drive tengo la cartella <b style="color:var(--testo)">"Distributore - per i colleghi"</b> con un Foglio Google sempre aggiornato (rifornimento da preparare, giacenze, prelievi, ZIP: si apre da Drive senza scaricare niente), il PDF del rifornimento da preparare (come lo vedi tu, con i barcode: un solo file, col giorno nel nome) e il PDF dell'ultimo rifornimento stampato. Si aggiorna quando apri l'app e dopo ogni modifica. Condividi la cartella col collega da Google Drive (una volta sola): lui la apre dal PC.</small>
+  <div class="carta"><small class="tenue">Nel tuo Drive tengo la cartella <b style="color:var(--testo)">"Distributore - per i colleghi"</b> con Foglio Google e PDF sempre aggiornati. Condividila col collega da Drive.</small>
     <label class="interruttore"><input type="checkbox" data-a-cambio="colleghi" ${colleghiAttivo() ? 'checked' : ''}> Tieni aggiornato il file</label>
     <small class="tenue">${(() => { try { const u = localStorage.getItem('colleghi_ultimo'); return u ? `Ultimo aggiornamento: ${new Date(u).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : 'Non ancora creato.'; } catch { return ''; } })()}</small>
     <div class="affianca"><button type="button" class="btn vuoto piccolo" data-a="colleghi-ora" ${drive.token() ? '' : 'disabled'}>Aggiorna adesso</button>${drive.linkCartellaColleghi() ? `<a class="btn vuoto piccolo" href="${drive.linkCartellaColleghi()}" target="_blank" rel="noopener">Apri la cartella</a>` : ''}</div></div>
@@ -1217,8 +1217,8 @@ function caricaBarcode(codici, dopo = null) {
 function backup() {
   const el = ui.backupElenco || [];
   return `<h1>Backup e ripristino</h1>
-  <div class="carta"><b>Google Drive</b><small class="tenue">${drive.collegato ? 'A ogni modifica salvo i dati nel file Distributore_dati.json del tuo Drive. Se cambi telefono, colleghi Drive e li ritrovi.' : 'Collega Google Drive per avere il backup automatico.'}</small></div>
-  <div class="carta"><b>Copie nel telefono</b><small class="tenue">Le ultime 10: una al giorno e una prima di ogni operazione delicata (annullare, azzerare, inventario, ripristino).</small>
+  <div class="carta"><b>Google Drive</b><small class="tenue">${drive.collegato ? 'Salvo tutto su Drive a ogni modifica.' : 'Collega Drive per il backup.'}</small></div>
+  <div class="carta"><b>Copie nel telefono</b><small class="tenue">Le ultime 10, anche prima delle operazioni delicate.</small>
     <div class="lista">${el.slice().reverse().map((b) => `<div class="voce"><span class="corpo"><b>${new Date(b.ora).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b><small>${esc(b.motivo)}</small></span><button type="button" class="btn vuoto piccolo" data-a="ripristina-locale" data-chiave="${esc(b.chiave)}">Ripristina</button></div>`).join('') || '<div class="vuoto-msg">Ancora nessuna</div>'}</div>
     <button type="button" class="btn vuoto piccolo" data-a="backup-ora">Fai una copia adesso</button></div>
   <div class="carta"><b>File</b><small class="tenue">Scarica un file con tutti i dati, o ripristinane uno.</small>
@@ -1258,7 +1258,7 @@ function foglioArticolo(codice, modifica = false) {
         ${campo('descrizione', 'Descrizione', p.descrizione, 'text')}
         <div class="griglia2">${campo('totale', 'Pezzi in tutto', (p.quantita || 0) + (p.magazzino || 0))}
         ${campo('carico_completo', 'Carico completo', p.carico_completo)}${campo('scorta_minima', 'Scorta minima', p.scorta_minima)}${campo('pezzi_spira', 'Pezzi per spira', p.pezzi_spira)}${campo('pezzi_blister', 'Pezzi per blister (vuoto = no)', p.in_blister ? p.pezzi_blister : '')}</div>
-        <small class="tenue">Ogni modifica finisce nello storico. Dei pezzi in tutto, fino al carico completo sono nel distributore, quelli in più sono magazzino.</small>
+        <small class="tenue">Oltre il carico completo va in magazzino.</small>
         <div class="affianca"><button type="button" class="btn vuoto" data-a="articolo" data-codice="${esc(codice)}">Annulla</button><button type="submit" class="btn">Salva</button></div>
       </form>
       <button type="button" class="btn pericolo piccolo" data-a="elimina-articolo" data-codice="${esc(codice)}">Elimina l'articolo</button>`);
@@ -1281,8 +1281,8 @@ function foglioArticolo(codice, modifica = false) {
         <div class="giro-testa"><span><small>Prelevati da questo rifornimento</small><b>dal ${isoIta(gr.inizio).slice(0, 5)} a ieri</b></span><strong>${num(r ? r.totale : 0)}</strong></div>
         ${gr.giorni.length ? `<div class="grafico giro" style="grid-template-columns:repeat(${gr.giorni.length}, 1fr)">${gr.giorni.map((d, k) => `<div class="${manc.has(d) ? 'manca' : ''}"><span class="v">${val[k] || (manc.has(d) ? '?' : '')}</span><span class="b" style="height:${Math.round(val[k] * 100 / mx)}%"></span><span class="e">${SIG[new Date(d + 'T12:00').getDay()]}<br>${Number(d.slice(8))}</span></div>`).join('')}</div>` : ''}
         ${r ? `<div class="giro-lista">${Object.entries(r.giorni).sort().map(([d, q]) => `<span><b>${num(q)}</b> ${GIORNI[new Date(d + 'T12:00').getDay()].slice(0, 3).toLowerCase()} ${isoIta(d).slice(0, 5)}</span>`).join('')}</div>` : '<small class="tenue">Nessun prelievo in questo giro.</small>'}
-        ${gr.mancanti.length ? `<small class="tenue">Mancano ancora gli ZIP del ${gr.mancanti.map((d) => isoIta(d).slice(0, 5)).join(', ')}: i loro prelievi arrivano con lo ZIP.</small>` : ''}
-        ${p.magazzino > 0 ? '<small class="tenue">Lo ZIP scarica prima il distributore: il magazzino resta intatto finché il distributore non è vuoto.</small>' : ''}
+        ${gr.mancanti.length ? `<small class="tenue">ZIP mancanti: ${gr.mancanti.map((d) => isoIta(d).slice(0, 5)).join(', ')}</small>` : ''}
+        ${p.magazzino > 0 ? '<small class="tenue">Il magazzino si usa solo a distributore vuoto.</small>' : ''}
         ${b && b.quantita ? `<div class="giro-rif">Nel rifornimento da preparare: <b>${num(b.quantita)} pezzi</b>${(() => { const f = g.fonteRifornimento(codice, b.quantita); return f.dal_magazzino ? ` · il resto (${num(f.dal_magazzino)}) dal magazzino` : ''; })()}</div>` : ''}
       </div>`;
     })()}
@@ -1336,7 +1336,7 @@ function foglioDrive() {
         <div style="display:flex;flex-direction:column"><b>${esc(x.descrizione_pdf)}</b><small class="tenue">Codice PDF ${esc(x.codice_pdf)} · ${x.quantita} pezzi · ${esc(x.nome_zip)}</small></div>
         <div class="campo"><label for="ab-${i}">Codice AS400</label>${sceltaCodice(`ab-${i}`, x.descrizione_pdf, codici)}</div>
         <div class="affianca"><button type="submit" class="btn piccolo">Abbina</button><button type="button" class="btn vuoto piccolo" data-a="ignora-riga" data-i="${i}">Ignora sempre</button></div>
-        <small class="tenue">L'abbinamento vale anche per i prossimi ZIP.</small></form>`).join('')}` : ''}
+        </form>`).join('')}` : ''}
     <h2>Ultimi ZIP</h2>
     <div class="lista">${ultimi.map((z) => `<button type="button" class="voce" data-a="zip" data-nome="${esc(z.nome)}"><span class="corpo"><b class="taglia">${esc(z.nome)}</b><small>${z.dal ? 'prelievi del ' + isoIta(z.dal) : ''} · ${num(g.dettaglioZip(z.nome).pezzi)} pezzi · importato il ${isoIta((z.importato_il || '').slice(0, 10))}${z.completo === false ? ' · <b style="color:var(--arancio)">da controllare</b>' : z.completo ? ' · completo' : ''}</small></span>${ico.freccia}</button>`).join('') || '<div class="vuoto-msg">Nessuno</div>'}</div>`);
 }
@@ -1367,7 +1367,7 @@ function foglioGiorno(giorno) {
   if (!x.zip.length) {
     apriFoglio(`<h1>${titolo}</h1>
       <div class="carta avviso-carta"><b>${x.stato === 'ignorato' ? 'Giorno ignorato' : 'Nessuno ZIP con i prelievi di questo giorno'}</b>
-      <small class="tenue">${x.stato === 'ignorato' ? 'Lo hai segnato come giorno senza prelievi.' : 'Di solito arriva il giorno dopo nella cartella di Drive. Se quel giorno il distributore era chiuso, puoi ignorarlo.'}</small>
+      <small class="tenue">${x.stato === 'ignorato' ? 'Lo hai segnato come giorno senza prelievi.' : 'Distributore chiuso quel giorno? Ignoralo.'}</small>
       ${x.stato === 'manca' ? `<div class="affianca"><button type="button" class="btn piccolo" data-a="controlla">Controlla Drive</button><button type="button" class="btn vuoto piccolo" data-a="ignora-giorno" data-giorno="${giorno}">Ignora il giorno</button></div>` : ''}</div>`);
     return;
   }
@@ -1380,7 +1380,7 @@ function foglioZip(nome, titolo = '') {
   const righe = z.dettaglio || [];
   const contate = righe.filter((r) => r.esito === 'scaricata' || r.esito === 'controllo sul posto').length;
   const verifica = z.ricostruito
-    ? `<div class="carta"><b>${righe.length} righe · ${num(z.pezzi)} pezzi scaricati</b><small class="tenue">ZIP importato dal programma del PC il ${isoIta((z.importato_il || '').slice(0, 10))}: righe ricostruite dallo storico.</small></div>`
+    ? `<div class="carta"><b>${righe.length} righe · ${num(z.pezzi)} pezzi scaricati</b><small class="tenue">Dal vecchio programma, ${isoIta((z.importato_il || '').slice(0, 10))}.</small></div>`
     : `<div class="carta ${z.completo ? '' : 'avviso-carta'}"><div style="display:flex;gap:12px;align-items:center">${z.completo ? ico.ok : '<span class="stato-z controlla">!</span>'}
         <div style="display:flex;flex-direction:column"><b>${z.completo ? 'Completo: tutte le righe contate' : 'Da controllare'}</b>
         <small class="tenue">${righe.length} righe nel PDF · ${num(z.pezzi_pdf)} pezzi nel PDF = ${num(z.pezzi)} scaricati${z.sospesi ? ` + ${num(z.sospesi)} da abbinare` : ''}${z.ignorati ? ` + ${num(z.ignorati)} ignorati` : ''}</small></div></div>
@@ -1476,7 +1476,7 @@ function modalitaBarcode() {
     };
     const k = g.trovaBarcode(testo);
     if (!k) {
-      pannello.innerHTML = `<div class="lp-art"><b>Barcode nuovo</b><span>${esc(testo)}</span><small>Non è ancora abbinato. A quale articolo appartiene? Lo abbini una volta sola, poi lo riconosco da solo.</small></div>
+      pannello.innerHTML = `<div class="lp-art"><b>Barcode nuovo</b><span>${esc(testo)}</span><small>A quale articolo appartiene?</small></div>
         <select aria-label="Articolo"><option value="">Scegli l'articolo…</option>${Object.keys(g.s.prodotti).sort().map((c) => `<option value="${esc(c)}">${esc(c)} – ${esc(g.prodotto(c).descrizione)}</option>`).join('')}</select>
         <div class="affianca"><button type="button" class="btn vuoto" data-x="salta">Salta</button><button type="button" class="btn" data-x="abbina">Abbina</button></div>`;
       pannello.querySelector('[data-x="salta"]').onclick = () => { pannello.remove(); riprendi(); };
@@ -1503,7 +1503,7 @@ function dopoScan(testo, dove) {
   const k = g.trovaBarcode(testo);
   if (k) { vaiAlPezzo(k, dove); return; }
   // barcode del produttore mai visto: si abbina una volta e poi si riconosce da solo; finché non è abbinato non tocca niente
-  apriFoglio(`<h1>Barcode nuovo</h1><div class="tenue">Ho letto <b style="color:var(--testo)">${esc(testo)}</b> ma non è ancora abbinato. A quale articolo appartiene? Da adesso lo riconosco da solo.</div>
+  apriFoglio(`<h1>Barcode nuovo</h1><div class="tenue">Ho letto <b style="color:var(--testo)">${esc(testo)}</b> · a quale articolo appartiene?</div>
     <div class="campo"><label for="bar-art">Articolo</label><select id="bar-art"><option value="">Scegli l'articolo…</option>${Object.keys(g.s.prodotti).sort().map((c) => `<option value="${esc(c)}">${esc(c)} – ${esc(g.prodotto(c).descrizione)}</option>`).join('')}</select></div>
     <div class="affianca"><button type="button" class="btn vuoto" data-a="chiudi">Lascia stare</button><button type="button" class="btn" data-a="associa-bar" data-testo="${esc(testo)}" data-dove="${esc(dove)}">Abbina</button></div>`);
 }
@@ -1588,13 +1588,13 @@ const azioni = {
   'pdf-inventario': async (el) => { el.disabled = true; try { const ora = new Date(); const b = await pdfInventario(g.elenco(), `${Object.keys(g.s.prodotti).length} articoli · giacenze al ${ora.toLocaleDateString('it-IT')} ${ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`); await condividi(new File([b], `Inventario_${isoIta(oggiIso()).replace(/\//g, '-')}.pdf`, { type: 'application/pdf' }), 'Inventario distributore'); } catch (e) { avviso('PDF non creato: ' + e.message, true); } el.disabled = false; },
   'inv-applica': async () => { const n = Object.keys(ui.inventario).length; if (!confirm(`Applico i conteggi di ${n} articoli?`)) return; await backupLocale('prima dell\'inventario'); cambia(() => g.applicaInventarioTotale(ui.inventario), (k) => `Inventario applicato: ${k} correzioni.`).then(() => { ui.inventario = {}; disegna(); }); },
   'ricalcola-scorte': () => cambia(() => g.ricalcolaScorte(true), (n) => `Scorte minime ricalcolate: ${n} articoli aggiornati.`),
-  'azzera': async () => { if (!confirm('Azzero distributore e magazzino di TUTTI gli articoli?')) return; if (!confirm('Sicuro? Prima faccio un backup nel telefono.')) return; await backupLocale('prima di azzerare le giacenze'); cambia(() => g.azzeraGiacenze(), 'Giacenze azzerate.'); },
-  'annulla-zip': async (el) => { if (!confirm(`Annullo ${el.dataset.nome}? I suoi pezzi tornano nel distributore e spariscono dal rifornimento.`)) return; await backupLocale(`prima di annullare ${el.dataset.nome}`); cambia(() => g.annullaZip(el.dataset.nome), (r) => `ZIP annullato: ${r.pezzi} pezzi rimessi.`); },
+  'azzera': async () => { if (!confirm('Azzero distributore e magazzino di TUTTI gli articoli?')) return; if (!confirm('Sicuro? Prima faccio un backup.')) return; await backupLocale('prima di azzerare le giacenze'); cambia(() => g.azzeraGiacenze(), 'Giacenze azzerate.'); },
+  'annulla-zip': async (el) => { if (!confirm(`Annullo ${el.dataset.nome}? I pezzi tornano nel distributore.`)) return; await backupLocale(`prima di annullare ${el.dataset.nome}`); cambia(() => g.annullaZip(el.dataset.nome), (r) => `ZIP annullato: ${r.pezzi} pezzi rimessi.`); },
 
   'ripdf': async (el) => { const r = g.s.rifornimenti.find((x) => (x.id || x.data_ora) === el.dataset.chiave || x.data_ora === el.dataset.chiave); if (!r || !r.righe) { avviso('PDF non disponibile per questo rifornimento.', true); return; } const righe = r.righe.filter((b) => b.quantita > 0).sort((a, b) => a.codice.localeCompare(b.codice)).map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione })); const byte = await pdfRifornimento(righe, `Rifornimento del ${isoIta(r.data_ora.slice(0, 10))} ${r.data_ora.slice(11, 16)}   ·   ${r.articoli} articoli   ·   ${r.pezzi} pezzi   ·   copia`); condividi(new File([byte], nomeFile(r.data_ora.slice(0, 10)), { type: 'application/pdf' }), 'Rifornimento distributore'); },
   'riabilita': (el) => cambia(() => g.riabilitaDescrizione(el.dataset.chiave), 'Descrizione riabilitata.'),
   'backup-ora': async () => { await backupLocale('copia a mano'); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia fatta.'); disegna(); },
-  'ripristina-locale': async (el) => { if (!confirm('Ripristino questa copia? I dati di adesso vengono sostituiti (prima ne salvo una copia).')) return; const dati = await archivio.leggi(el.dataset.chiave); if (!dati) { avviso('Copia non trovata.', true); return; } await backupLocale('prima del ripristino'); g = new Gestionale(dati); g.s.aggiornato = new Date().toISOString(); await archivio.scrivi('stato', g.s); if (drive.collegato && drive.token()) { segnaDaSalvare(true); await mandaSuDrive(true); } else await salva(); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia ripristinata.'); disegna(); },
+  'ripristina-locale': async (el) => { if (!confirm('Ripristino questa copia? Prima salvo quella attuale.')) return; const dati = await archivio.leggi(el.dataset.chiave); if (!dati) { avviso('Copia non trovata.', true); return; } await backupLocale('prima del ripristino'); g = new Gestionale(dati); g.s.aggiornato = new Date().toISOString(); await archivio.scrivi('stato', g.s); if (drive.collegato && drive.token()) { segnaDaSalvare(true); await mandaSuDrive(true); } else await salva(); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia ripristinata.'); disegna(); },
   'esporta-storico': () => {
     const righe = [['Data', 'Ora', 'Tipo', 'Codice', 'Descrizione', 'Quantità', 'Distributore prima', 'Distributore dopo', 'Origine', 'Note']]
       .concat((ui._storicoVisti || []).map((m) => [isoIta((m.data_ora || '').slice(0, 10)), (m.data_ora || '').slice(11, 16), TIPI[m.tipo] || m.tipo, m.codice, m.descrizione, m.quantita, m.prima ?? '', m.dopo ?? '', m.origine || '', m.note || '']));
@@ -1621,7 +1621,7 @@ const azioni = {
   'scan': (el) => { const dove = el.dataset.dove; apriLettore((testo) => dopoScan(testo, dove), dove === 'controllo' ? 'Controllo sul posto: inquadra il barcode' : 'Inquadra il barcode'); },
   'attiva-numerino': async () => { try { await Notification.requestPermission(); } catch { /* niente */ } aggiornaNumerino(); disegna(); },
   'pref-colori': (el) => { try { localStorage.setItem('pref_colori', el.dataset.v); } catch { /* niente */ } applicaColori(); disegna();
-    if (!eNotte()) { document.documentElement.setAttribute('data-colori', el.dataset.v); avviso('Anteprima della notte: adesso è giorno, torna rosa fra 3 secondi.'); clearTimeout(applicaColori.t); applicaColori.t = setTimeout(applicaColori, 3000); } },
+    if (!eNotte()) { document.documentElement.setAttribute('data-colori', el.dataset.v); avviso('Anteprima notte: 3 secondi.'); clearTimeout(applicaColori.t); applicaColori.t = setTimeout(applicaColori, 3000); } },
   'pagina-diretta': (el) => { if (el.dataset.pagina === 'controllo') { ui.scheda = 'controllo'; ui.pagina = ''; } else if (el.dataset.pagina === 'prelievi') { ui.scheda = 'rifornimento'; ui.rifPasso = ''; ui.pagina = ''; } else { ui.scheda = 'altro'; ui.pagina = el.dataset.pagina; } disegna(); window.scrollTo(0, 0); },
   'zip-vecchi': (el) => { ui.zipVecchi = !!el.dataset.v; disegna(); },
   'riepilogo-ok': (el) => { try { localStorage.setItem('riepilogo_visto', el.dataset.settimana); } catch { /* niente */ } chiudiFoglio(); },
@@ -1630,11 +1630,11 @@ const azioni = {
   'ctrl-meno': (el) => ctrlCambia(el.dataset.codice, -1),
   'ctrl-salva': () => {
     const c = ui.controllo;
-    cambia(() => g.salvaControllo(c.data, c.righe), (r) => `Controllo salvato: ${r.aggiunti} pezzi aggiunti al rifornimento. Il distributore lo scala lo ZIP di quel giorno.${r.esiti.length ? ' Confrontato subito con lo ZIP già arrivato.' : ''}`)
+    cambia(() => g.salvaControllo(c.data, c.righe), (r) => `Salvato: +${r.aggiunti} nel rifornimento${r.esiti.length ? ', già confrontato con lo ZIP' : ''}.`)
       .then((r) => { if (r) { ui.controllo = { data: c.data, righe: {} }; ui.verTab = 'attesa'; } disegna(); window.scrollTo(0, 0); });
   },
   'ctrl-modifica': (el) => { const d = el.dataset.data; ui.controllo = { data: d, righe: Object.fromEntries(g.s.controlli.filter((x) => x.data === d && x.stato === 'attesa').map((x) => [x.codice, x.mancanti])) }; ui.verTab = 'conta'; disegna(); window.scrollTo(0, 0); },
-  'ctrl-elimina': (el) => { if (confirm(`Elimino il controllo del ${isoIta(el.dataset.data)}? I pezzi segnati escono dal rifornimento.`)) cambia(() => g.eliminaControllo(el.dataset.data), 'Controllo eliminato.'); },
+  'ctrl-elimina': (el) => { if (confirm(`Elimino il controllo del ${isoIta(el.dataset.data)}?`)) cambia(() => g.eliminaControllo(el.dataset.data), 'Controllo eliminato.'); },
   'vedi-riordino': () => { ui.scheda = 'articoli'; ui.filtro = 'riordino'; ui.pagina = ''; disegna(); window.scrollTo(0, 0); },
   'vedi-sotto': () => { ui.scheda = 'articoli'; ui.filtro = 'sotto'; ui.pagina = ''; disegna(); },
   'app': () => { ui.app = !ui.app; chiudiFoglio(); disegna(); },
@@ -1659,10 +1659,10 @@ const azioni = {
   'stampa-fatto': async (el) => {
     const righe = g.s.bozza.filter((b) => b.quantita > 0), pezzi = righe.reduce((t, b) => t + b.quantita, 0);
     const mag = g.riempimentiDaMagazzino(), pmag = mag.reduce((t, x) => t + x.dal_magazzino, 0);
-    const testoMag = pmag ? ` Il resto per riempire il distributore lo prendo dal magazzino: <b>${num(pmag)} pezzi</b> di <b>${mag.length} articoli</b>.` : '';
+    const testoMag = pmag ? ` Dal magazzino: <b>${num(pmag)} pezzi</b> di <b>${mag.length} articoli</b>.` : '';
     if (!await chiediConferma(righe.length ? { titolo: 'Stampo e registro?', si: 'Sì, stampa e registra',
-      testo: `Creo il PDF con <b>${num(pezzi)} pezzi nuovi</b> di <b>${righe.length} articoli</b> e registro il rifornimento: i pezzi tornano nel distributore (oltre il carico completo in magazzino) e il giro riparte da zero.${testoMag}<br><br><small class="tenue">${esc(periodoBozza())}. Se sbagli: Rifornimenti fatti → Ripristina da qui.</small>` }
-      : { titolo: 'Registro dal magazzino?', si: 'Sì, registra', testo: `Non porti pezzi nuovi.${testoMag} Il giro riparte da zero.<br><br><small class="tenue">Se sbagli: Rifornimenti fatti → Ripristina da qui.</small>` })) return;
+      testo: `Creo il PDF con <b>${num(pezzi)} pezzi nuovi</b> di <b>${righe.length} articoli</b> e registro il rifornimento.${testoMag}<br><br><small class="tenue">${esc(periodoBozza())}. Si può annullare.</small>` }
+      : { titolo: 'Registro dal magazzino?', si: 'Sì, registra', testo: `Nessun pezzo nuovo.${testoMag}<br><br><small class="tenue">Si può annullare.</small>` })) return;
     el.disabled = true;
     try {
       if (!righe.length) {
@@ -1683,13 +1683,13 @@ const azioni = {
   'ripristina-da': async (el) => {
     const ev = g.eventiRifornimento(), e = ev.find((x) => x.chiave === el.dataset.chiave), dopo = ev.filter((x) => x.ordine >= e.ordine);
     if (!await chiediConferma({ titolo: 'Ripristino da qui?', si: 'Sì, ripristina', pericolo: true,
-      testo: `Disfo ${dopo.length === 1 ? 'il rifornimento' : `${dopo.length} rifornimenti, dal`} del <b>${isoIta(e.data_ora.slice(0, 10))} alle ${e.data_ora.slice(11, 16)}</b>${dopo.length > 1 ? ' in poi' : ''}: <b>${num(dopo.reduce((t, x) => t + x.pezzi, 0))} pezzi</b> tornano da riportare, gli ZIP che coprivano tornano liberi e il giro riparte da lì. Quello che c'è prima resta solo nello storico.<br><br><small class="tenue">Prima salvo una copia nel telefono.</small>` })) return;
+      testo: `Disfo ${dopo.length === 1 ? 'il rifornimento' : `${dopo.length} rifornimenti, dal`} del <b>${isoIta(e.data_ora.slice(0, 10))} alle ${e.data_ora.slice(11, 16)}</b>${dopo.length > 1 ? ' in poi' : ''}: <b>${num(dopo.reduce((t, x) => t + x.pezzi, 0))} pezzi</b> tornano da riportare.<br><br><small class="tenue">Prima salvo una copia.</small>` })) return;
     await backupLocale(`prima di ripristinare dal ${isoIta(e.data_ora.slice(0, 10))}`);
     cambia(() => g.ripristinaDa(e.chiave), (r) => `Ripristinato: ${r.pezzi} pezzi tornati da riportare.`);
   },
 
   'ignora-giorno': (el) => cambia(() => { g.s.giorni_ignorati.push(el.dataset.giorno); g.s.aggiornato = new Date().toISOString(); }, 'Giorno ignorato.').then(chiudiFoglio),
-  'ignora-riga': (el) => { if (confirm('Questa descrizione non verrà più considerata nei prossimi ZIP. Continuo?')) cambia(() => g.ignora(Number(el.dataset.i)), 'Ignorata.').then(foglioDrive); },
+  'ignora-riga': (el) => { if (confirm('Non contare più questa descrizione?')) cambia(() => g.ignora(Number(el.dataset.i)), 'Ignorata.').then(foglioDrive); },
   'nuovo-articolo': () => {
     const codice = prompt('Codice AS400 del nuovo articolo:'); if (!codice) return;
     const descr = prompt('Descrizione:') || '';
@@ -1706,7 +1706,7 @@ const azioni = {
   'ponte-chiavi': (b) => { if (confirm('Cambio le chiavi? I link che hai già dato smettono di funzionare.')) azioni['ponte-imposta'](b, true); },
   'ponte-copia': async (b) => {
     const l = linkPonte(); if (!l) return;
-    try { await navigator.clipboard.writeText(l[b.dataset.v]); avviso('Link copiato: incollalo nel browser del PC.'); }
+    try { await navigator.clipboard.writeText(l[b.dataset.v]); avviso('Link copiato.'); }
     catch { prompt('Copia il link:', l[b.dataset.v]); }
   },
   'ponte-condividi': async (b) => {
@@ -1783,7 +1783,7 @@ document.addEventListener('submit', (e) => {
   if (f.dataset.sospesa !== undefined) {
     const codice = String(new FormData(f).get('codice') || '').trim().toUpperCase();
     if (!codice) { avviso('Scegli il codice AS400.', true); return; }
-    cambia(() => g.abbina(Number(f.dataset.sospesa), codice), (n) => `Abbinato: ${n} pezzi aggiunti al rifornimento.`).then(foglioDrive);
+    cambia(() => g.abbina(Number(f.dataset.sospesa), codice), (n) => `Abbinato: +${n} nel rifornimento.`).then(foglioDrive);
   }
 });
 
@@ -1803,7 +1803,7 @@ async function avviaDavvero() {
   if (!g && drive.clientId && drive.token()) {
     try {
       ui.drive = { stato: 'lavoro', msg: 'Prendo i dati da Google Drive…', nuovi: [] };
-      if (!(await prendiDaDrive('Dati presi da Google Drive.'))) avviso('Su Google Drive non ho trovato i dati: aprili prima sul telefono con Drive collegato.', true);
+      if (!(await prendiDaDrive('Dati presi da Google Drive.'))) avviso('Nessun dato su Drive: aprili prima dal telefono.', true);
     } catch (e) { avviso('Google Drive: ' + (e.message || e), true); }
     try { localStorage.removeItem('prendi_da_drive'); } catch { /* niente */ }
   }
