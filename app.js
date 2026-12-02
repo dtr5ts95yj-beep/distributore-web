@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '9.2';
+const VERSIONE = '9.3';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -825,16 +825,17 @@ function negozio() {
   <div class="tenue">Quello che ordini al fornitore. Scende da solo quando registri un rifornimento.</div>
   <h2>Blister</h2>
   ${b.giacenza == null || ui.blisterModifica ? `<form id="form-blister" class="carta" style="gap:10px">
+    <div class="campo"><label for="bl-cod">Codice del blister</label><input id="bl-cod" name="codice" type="text" autocapitalize="characters" autocomplete="off" value="${esc(b.codice)}"></div>
     <div class="griglia2"><div class="campo"><label for="bl-g">Blister in negozio</label><input id="bl-g" name="giacenza" type="number" inputmode="numeric" value="${b.giacenza ?? ''}"></div>
     <div class="campo"><label for="bl-s">Ordina sotto</label><input id="bl-s" name="soglia" type="number" inputmode="numeric" value="${b.soglia ?? ''}"></div></div>
     <small class="tenue">Scalo i blister quando registri un rifornimento: pezzi nuovi ÷ pezzi per blister.</small>
     <div class="affianca">${b.giacenza != null ? '<button type="button" class="btn vuoto" data-a="blister-modifica">Annulla</button>' : ''}<button type="submit" class="btn">Salva</button></div></form>`
   : `<div class="carta ${b.sotto ? 'avviso-carta' : ''}">
-    <div class="riga-titolo"><span><b>In negozio</b><small class="tenue" style="display:block">${b.soglia != null ? `ordina sotto ${num(b.soglia)}` : 'soglia non impostata'}${b.settimane != null ? ` · circa ${b.settimane} ${b.settimane === 1 ? 'settimana' : 'settimane'}` : ''}</small></span><strong style="font-size:28px;color:${b.sotto ? 'var(--arancio)' : 'var(--testo)'}">${num(b.giacenza)}</strong></div>
+    <div class="riga-titolo"><span><b>${b.codice ? esc(b.codice) : 'In negozio'}</b><small class="tenue" style="display:block">${b.soglia != null ? `ordina sotto ${num(b.soglia)}` : 'soglia non impostata'}${b.settimane != null ? ` · circa ${b.settimane} ${b.settimane === 1 ? 'settimana' : 'settimane'}` : ''}</small></span><strong style="font-size:28px;color:${b.sotto ? 'var(--arancio)' : 'var(--testo)'}">${num(b.giacenza)}</strong></div>
     ${b.sotto ? '<div style="color:var(--arancio);font-weight:700">Da ordinare al fornitore</div>' : ''}
     <small class="tenue">Usati negli ultimi 30 giorni: <b style="color:var(--testo)">${num(b.usati30)}</b>${g.blisterDaUsare() ? ` · per il prossimo rifornimento ne servono ${num(g.blisterDaUsare())}` : ''}</small>
     <form id="form-blister-arrivo" class="affianca"><input name="n" type="number" inputmode="numeric" min="1" placeholder="Arrivati" aria-label="Blister arrivati" style="flex:1;min-width:0"><button type="submit" class="btn piccolo">+ Arrivati</button></form>
-    <button type="button" class="link" data-a="blister-modifica">Modifica giacenza e soglia</button>
+    <button type="button" class="link" data-a="blister-modifica">Modifica codice, giacenza e soglia</button>
   </div>`}
   ${art.length ? '<h2>Articoli del distributore</h2>' : ''}
   ${art.map((x) => ui.negMod === x.codice ? `<form class="carta form-neg" data-codice="${esc(x.codice)}">

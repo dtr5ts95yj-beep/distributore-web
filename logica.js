@@ -1241,7 +1241,7 @@ export class Gestionale {
   /** Da ordinare al fornitore: articoli del negozio e blister sotto la soglia di riordino. */
   daOrdinare(oggi = oggiIso()) {
     const b = this.blisterInfo(oggi);
-    return [...(b.sotto ? [{ codice: 'Blister', descrizione: 'Blister', negozio: b.giacenza, soglia: b.soglia, blister: true }] : []), ...this.negozio(oggi).filter((x) => x.sotto),
+    return [...(b.sotto ? [{ codice: b.codice ? `Blister ${b.codice}` : 'Blister', descrizione: 'Blister', negozio: b.giacenza, soglia: b.soglia, blister: true }] : []), ...this.negozio(oggi).filter((x) => x.sotto),
       ...this.materiali().filter((m) => m.sotto).map((m) => ({ ...m, negozio: m.giacenza }))];
   }
 
@@ -1295,7 +1295,7 @@ export class Gestionale {
     const B = this.s.blister || {}, da = piuGiorni(oggi, -29);
     const usati30 = this.s.movimenti.filter((m) => m.tipo === 'BLISTER' && m.origine === 'Rifornimento' && !m.annullato && (m.data_ora || '').slice(0, 10) >= da).reduce((t, m) => t - Number(m.quantita || 0), 0);
     const settimane = B.giacenza != null && usati30 > 0 ? Math.floor(B.giacenza / (usati30 / 30) / 7) : null;
-    return { giacenza: B.giacenza ?? null, soglia: B.soglia ?? null, costo: B.costo ?? null, usati30, settimane,
+    return { codice: B.codice || '', giacenza: B.giacenza ?? null, soglia: B.soglia ?? null, costo: B.costo ?? null, usati30, settimane,
       sotto: B.giacenza != null && B.soglia != null && B.giacenza < B.soglia };
   }
 
@@ -1306,6 +1306,7 @@ export class Gestionale {
     const g = n(campi.giacenza);
     if (g !== (B.giacenza ?? null)) { this._mov('BLISTER', 'BLISTER', 'Blister', (g ?? 0) - (B.giacenza ?? 0), null, null, 'Modifica a mano', `Blister ${B.giacenza ?? '—'} → ${g ?? '—'}`); B.giacenza = g; }
     B.soglia = n(campi.soglia); B.costo = c;
+    if ('codice' in campi) B.codice = String(campi.codice || '').trim().toUpperCase();
     this._tocca();
   }
 
