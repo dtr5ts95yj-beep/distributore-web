@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '8.8';
+const VERSIONE = '8.9';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -1790,6 +1790,11 @@ document.addEventListener('click', (e) => {
 });
 $('#velo').addEventListener('click', chiudiFoglio);
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'mt-c') {   // codice del distributore: la descrizione la metto io
+    const p = g.prodotto(e.target.value.trim().toUpperCase()), d = document.getElementById('mt-d');
+    if (d && p) { d.value = p.descrizione || ''; d.dataset.auto = '1'; } else if (d && d.dataset.auto) { d.value = ''; delete d.dataset.auto; }
+    return;
+  }
   if (e.target.id === 'ctrl-cerca') { const q = chiave(e.target.value); document.querySelectorAll('.ctrl-riga').forEach((r) => { r.hidden = !!q && !r.dataset.cerca.includes(q); }); return; }
   if (e.target.dataset.inv) {
     const c = e.target.dataset.inv, v = e.target.value;
