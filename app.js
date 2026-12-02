@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '8.5';
+const VERSIONE = '8.6';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -331,14 +331,14 @@ function disegna() {
   document.querySelectorAll('#schede button').forEach((b) => b.setAttribute('aria-current', (b.id === 'tasto-app' ? (ui.app || ui.scheda === 'altro') : (!ui.app && b.dataset.scheda === ui.scheda)) ? 'page' : 'false'));
   // pallino rosso sul pulsante App quando dentro c'è qualcosa da guardare (articoli che girano di più)
   const ta = document.getElementById('tasto-app');
-  if (ta && g) { const n = g.aRischio().length; let d = ta.querySelector('.app-dot'); if (n && !d) { d = document.createElement('i'); d.className = 'app-dot'; ta.appendChild(d); } if (d) { d.hidden = !n; d.textContent = n; } }
+  if (ta && g) { const n = g.aRischio().length + g.daOrdinare().length; let d = ta.querySelector('.app-dot'); if (n && !d) { d = document.createElement('i'); d.className = 'app-dot'; ta.appendChild(d); } if (d) { d.hidden = !n; d.textContent = n; } }
   let ap = document.getElementById('app-griglia');
   if (ui.app && g) { if (!ap) { ap = document.createElement('div'); ap.id = 'app-griglia'; document.body.appendChild(ap); } ap.innerHTML = schermataApp(); ap.hidden = false; }
   else if (ap) ap.hidden = true;
   $('#schede').hidden = !g;
   const s = $('#schermo');
   if (!g) { s.innerHTML = benvenuto(); return; }
-  const pagine = { magazzino, tendenze, barcodeab, aspetto, prelievi, storico, abbinamenti, impostazioni, backup, controllo, riepilogo, inventario, zipimportati, storicoimporta, ignorate, info };
+  const pagine = { magazzino, negozio, tendenze, barcodeab, aspetto, prelievi, storico, abbinamenti, impostazioni, backup, controllo, riepilogo, inventario, zipimportati, storicoimporta, ignorate, info };
   const html = ui.scheda === 'altro' && ui.pagina && pagine[ui.pagina]
     ? `<button type="button" class="indietro" data-a="app">‹ App</button>${pagine[ui.pagina]()}`
     : ({ oggi, articoli, controllo, rifornimento, calendario, altro })[ui.scheda]();
@@ -633,6 +633,7 @@ function oggi() {
   ${sosp ? `<button type="button" class="drive attenzione" data-a="apri-drive"><span class="icona" style="background:#8a5a2a">!</span><span style="flex-grow:1;display:flex;flex-direction:column"><b>${sosp} ${sosp === 1 ? 'riga' : 'righe'} da abbinare</b><small class="tenue">Scegli il codice AS400</small></span>${ico.freccia}</button>` : ''}
   ${esitiNonVisti()}
   ${strisciaZip()}
+  ${(() => { const o = g.daOrdinare(); return o.length ? `<button type="button" class="drive ordina-oggi" data-a="apri-app" data-pagina="negozio"><span class="icona" style="background:#30b0c7"><svg class="ico" viewBox="0 0 24 24" style="stroke:#fff">${L.negozio}</svg></span><span class="corpo" style="flex-grow:1;display:flex;flex-direction:column;min-width:0"><b>Da ordinare al fornitore</b><small class="tenue taglia">${o.slice(0, 3).map((x) => `${esc(x.codice)} ${num(x.negozio)}/${num(x.soglia)}`).join(' · ')}</small></span>${ico.freccia}</button>` : ''; })()}
   ${(() => { const su = g.aRischio(); return su.length ? `<button type="button" class="drive consigli-oggi" data-a="apri-app" data-pagina="tendenze"><span class="icona" style="background:#ff9f0a"><svg class="ico" viewBox="0 0 24 24" style="stroke:#fff">${L.trend}</svg></span><span class="corpo" style="flex-grow:1;display:flex;flex-direction:column;min-width:0"><b>${su.length} ${su.length === 1 ? 'articolo rischia' : 'articoli rischiano'} di restare senza</b><small class="tenue taglia">${su.slice(0, 3).map((r) => `${esc(r.codice)} +${r.extra}`).join(' · ')} · porta giù di più</small></span>${ico.freccia}</button>` : ''; })()}
   <div class="mini3">
     <button type="button" class="mini" data-a="rif-passo" data-v=""><span class="mi" style="background:#ff9f0a"><svg viewBox="0 0 24 24">${L.prelievi}</svg></span><small>Prelevati</small><b>${num(giro.totale)}</b><em>dal ${gg(giro.inizio)}</em></button>
@@ -806,6 +807,64 @@ function magazzino() {
   <div class="lista">${art.map((p) => `<button type="button" class="voce" data-a="articolo" data-codice="${esc(p.codice)}"><span class="corpo"><b>${esc(p.codice)}</b><small class="tenue taglia">${esc(p.descrizione)}</small><small class="tenue">nel distributore ${num(p.quantita)}${p.carico_completo != null ? ` / ${num(p.carico_completo)}` : ''}</small></span><span class="mag-n"><b>${num(p.magazzino)}</b><small>in magazzino</small></span></button>`).join('') || '<div class="voce"><small class="tenue">Nessun articolo in magazzino.</small></div>'}</div>`;
 }
 
+function negozio() {
+  const art = g.negozio();
+  const b = g.blisterInfo(), euro = (v) => v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+  return `<h1>Materiale da ordinare in negozio</h1>
+  <div class="tenue">Quello che ordini al fornitore. Scende da solo quando registri un rifornimento.</div>
+  <h2>Blister</h2>
+  ${b.giacenza == null || ui.blisterModifica ? `<form id="form-blister" class="carta" style="gap:10px">
+    <div class="griglia2"><div class="campo"><label for="bl-g">Blister in negozio</label><input id="bl-g" name="giacenza" type="number" inputmode="numeric" value="${b.giacenza ?? ''}"></div>
+    <div class="campo"><label for="bl-s">Ordina sotto</label><input id="bl-s" name="soglia" type="number" inputmode="numeric" value="${b.soglia ?? ''}"></div>
+    <div class="campo"><label for="bl-c">Costo di un blister €</label><input id="bl-c" name="costo" type="text" inputmode="decimal" value="${b.costo != null ? String(b.costo).replace('.', ',') : ''}"></div></div>
+    <small class="tenue">Scalo i blister quando registri un rifornimento: pezzi nuovi ÷ pezzi per blister.</small>
+    <div class="affianca">${b.giacenza != null ? '<button type="button" class="btn vuoto" data-a="blister-modifica">Annulla</button>' : ''}<button type="submit" class="btn">Salva</button></div></form>`
+  : `<div class="carta ${b.sotto ? 'avviso-carta' : ''}">
+    <div class="riga-titolo"><span><b>In negozio</b><small class="tenue" style="display:block">${b.soglia != null ? `ordina sotto ${num(b.soglia)}` : 'soglia non impostata'}${b.settimane != null ? ` · circa ${b.settimane} ${b.settimane === 1 ? 'settimana' : 'settimane'}` : ''}</small></span><strong style="font-size:28px;color:${b.sotto ? 'var(--arancio)' : 'var(--testo)'}">${num(b.giacenza)}</strong></div>
+    ${b.sotto ? '<div style="color:var(--arancio);font-weight:700">Da ordinare al fornitore</div>' : ''}
+    <small class="tenue">Usati negli ultimi 30 giorni: <b style="color:var(--testo)">${num(b.usati30)}</b>${b.costo != null ? ` · ${euro(b.usati30 * b.costo)} · in negozio ${euro(b.giacenza * b.costo)}` : ''}${g.blisterDaUsare() ? ` · per il prossimo rifornimento ne servono ${num(g.blisterDaUsare())}` : ''}</small>
+    <form id="form-blister-arrivo" class="affianca"><input name="n" type="number" inputmode="numeric" min="1" placeholder="Arrivati" aria-label="Blister arrivati" style="flex:1;min-width:0"><button type="submit" class="btn piccolo">+ Arrivati</button></form>
+    <button type="button" class="link" data-a="blister-modifica">Modifica giacenza, soglia e costo</button>
+  </div>`}
+  ${art.length ? '<h2>Articoli del distributore</h2>' : ''}
+  ${art.map((x) => ui.negMod === x.codice ? `<form class="carta form-neg" data-codice="${esc(x.codice)}">
+      <b>${esc(x.codice)} <small class="tenue" style="font-weight:400">${esc(x.descrizione)}</small></b>
+      <div class="griglia2"><div class="campo"><label for="ng-${esc(x.codice)}">In negozio</label><input id="ng-${esc(x.codice)}" name="negozio" type="number" inputmode="numeric" value="${x.negozio}"></div>
+      <div class="campo"><label for="ns-${esc(x.codice)}">Ordina sotto</label><input id="ns-${esc(x.codice)}" name="soglia" type="number" inputmode="numeric" value="${x.soglia ?? ''}"></div></div>
+      <div class="affianca"><button type="button" class="btn vuoto" data-a="neg-mod" data-codice="">Annulla</button><button type="submit" class="btn">Salva</button></div>
+      <button type="button" class="link" data-a="neg-togli" data-codice="${esc(x.codice)}">Smetti di seguirlo</button></form>`
+    : `<div class="carta ${x.sotto ? 'avviso-carta' : ''}">
+      <div class="riga-titolo"><span style="min-width:0"><b>${esc(x.codice)}</b><small class="tenue taglia" style="display:block">${esc(x.descrizione)}</small><small class="tenue" style="display:block">${x.soglia != null ? `ordina sotto ${num(x.soglia)}` : 'soglia ?'}${x.settimane != null ? ` · circa ${x.settimane} ${x.settimane === 1 ? 'settimana' : 'settimane'}` : ''}</small></span><strong style="font-size:28px;color:${x.sotto ? 'var(--arancio)' : 'var(--testo)'}">${num(x.negozio)}</strong></div>
+      ${x.sotto ? '<div style="color:var(--arancio);font-weight:700">Da ordinare al fornitore</div>' : ''}
+      <form class="affianca form-neg-arrivo" data-codice="${esc(x.codice)}"><input name="n" type="number" inputmode="numeric" min="1" placeholder="Arrivate" aria-label="Arrivate ${esc(x.codice)}" style="flex:1;min-width:0"><button type="submit" class="btn piccolo">+ Arrivate</button></form>
+      <button type="button" class="link" data-a="neg-mod" data-codice="${esc(x.codice)}">Modifica giacenza e soglia</button></div>`).join('')}
+  ${ui.negNuovo ? `<form id="form-neg-nuovo" class="carta">
+      <b>Segui un articolo del distributore</b><small class="tenue">Scende da solo quando registri un rifornimento.</small>
+      <div class="campo"><label for="nn-cod">Articolo</label>${sceltaCodice('nn-cod', '', Object.keys(g.s.prodotti).filter((k) => g.s.prodotti[k].negozio == null).sort())}</div>
+      <div class="griglia2"><div class="campo"><label for="nn-g">In negozio</label><input id="nn-g" name="negozio" type="number" inputmode="numeric" required></div>
+      <div class="campo"><label for="nn-s">Ordina sotto</label><input id="nn-s" name="soglia" type="number" inputmode="numeric"></div></div>
+      <div class="affianca"><button type="button" class="btn vuoto" data-a="neg-nuovo">Annulla</button><button type="submit" class="btn">Aggiungi</button></div></form>`
+    : ''}
+  ${(() => { const mats = g.materiali(), euro = (v) => v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+    const campi = (m = {}) => `<div class="campo"><label for="mt-c">Codice</label><input id="mt-c" name="codice" type="text" value="${esc(m.codice || '')}" ${m.codice ? 'readonly' : 'required'} autocapitalize="characters"></div>
+      <div class="campo"><label for="mt-d">Descrizione</label><input id="mt-d" name="descrizione" type="text" value="${esc(m.descrizione || '')}"></div>
+      <div class="griglia2"><div class="campo"><label for="mt-g">In negozio</label><input id="mt-g" name="giacenza" type="number" inputmode="numeric" value="${m.giacenza ?? ''}"></div>
+      <div class="campo"><label for="mt-s">Ordina sotto</label><input id="mt-s" name="soglia" type="number" inputmode="numeric" value="${m.soglia ?? ''}"></div>
+      <div class="campo"><label for="mt-k">Costo €</label><input id="mt-k" name="costo" type="text" inputmode="decimal" value="${m.costo != null ? String(m.costo).replace('.', ',') : ''}"></div></div>`;
+    return `${mats.length ? '<h2>Altri codici</h2>' : ''}
+    ${mats.map((m) => ui.matMod === m.codice ? `<form class="carta form-mat" data-codice="${esc(m.codice)}">${campi(m)}
+        <div class="affianca"><button type="button" class="btn vuoto" data-a="mat-mod" data-codice="">Annulla</button><button type="submit" class="btn">Salva</button></div>
+        <button type="button" class="link" data-a="mat-elimina" data-codice="${esc(m.codice)}" style="color:var(--rosso)">Elimina il codice</button></form>`
+      : `<div class="carta ${m.sotto ? 'avviso-carta' : ''}">
+        <div class="riga-titolo"><span style="min-width:0"><b>${esc(m.codice)}</b><small class="tenue taglia" style="display:block">${esc(m.descrizione || '')}</small><small class="tenue" style="display:block">${m.soglia != null ? `ordina sotto ${num(m.soglia)}` : 'soglia ?'}${m.costo != null ? ` · ${euro(m.costo)} l'uno · in negozio ${euro(m.costo * m.giacenza)}` : ''}</small></span><strong style="font-size:28px;color:${m.sotto ? 'var(--arancio)' : 'var(--testo)'}">${num(m.giacenza)}</strong></div>
+        ${m.sotto ? '<div style="color:var(--arancio);font-weight:700">Da ordinare al fornitore</div>' : ''}
+        <form class="affianca form-mat-muovi" data-codice="${esc(m.codice)}"><input name="n" type="number" inputmode="numeric" min="1" placeholder="Quanti" aria-label="Quanti ${esc(m.codice)}" style="flex:1;min-width:0"><button type="submit" name="verso" value="-" class="btn vuoto piccolo">− Usati</button><button type="submit" name="verso" value="+" class="btn piccolo">+ Arrivati</button></form>
+        <button type="button" class="link" data-a="mat-mod" data-codice="${esc(m.codice)}">Modifica</button></div>`).join('')}
+    ${ui.matNuovo ? `<form id="form-mat-nuovo" class="carta"><b>Nuovo codice</b>${campi()}
+        <div class="affianca"><button type="button" class="btn vuoto" data-a="mat-nuovo">Annulla</button><button type="submit" class="btn">Aggiungi</button></div></form>` : ''}
+    ${ui.matNuovo || ui.negNuovo ? '' : `<div class="affianca" style="margin-top:14px"><button type="button" class="btn" data-a="mat-nuovo">+ Aggiungi codice</button><button type="button" class="btn secondario" data-a="neg-nuovo">+ Articolo distributore</button></div>`}`; })()}`;
+}
+
 // Schermata App: tutte le sezioni come icone, a tutto schermo
 function schermataApp() {
   const attesa = g.controlliInAttesa().length, gira = g.aRischio().length;
@@ -814,7 +873,7 @@ function schermataApp() {
     <div class="app-testa"><b>App</b><button type="button" class="app-x" data-a="app" aria-label="Chiudi"><svg class="ico" viewBox="0 0 24 24">${L.chiudi}</svg></button></div>
     <div class="app-grid">${icona('oggi', 'Oggi', 0, true)}${icona('articoli', 'Articoli', 0, true)}${icona('controllo', 'Verifica', attesa, true)}${icona('rifornimento', 'Rifornimento', 0, true)}${icona('calendario', 'Calendario', 0, true)}</div>
     <h2>Strumenti</h2>
-    <div class="app-grid">${icona('magazzino', 'Magazzino')}${icona('tendenze', 'Tendenze', gira)}${icona('riepilogo', 'Settimana')}${icona('storico', 'Storico')}${icona('inventario', 'Inventario')}</div>
+    <div class="app-grid">${icona('magazzino', 'Magazzino')}${icona('negozio', 'Materiale da ordinare', g.daOrdinare().length)}${icona('tendenze', 'Tendenze', gira)}${icona('riepilogo', 'Settimana')}${icona('storico', 'Storico')}${icona('inventario', 'Inventario')}</div>
     <h2>ZIP e codici</h2>
     <div class="app-grid">${icona('zipimportati', 'ZIP')}${icona('storicoimporta', 'Importa storico')}${icona('abbinamenti', 'PDF e AS400')}${icona('barcodeab', 'Barcode')}</div>
     <h2>Impostazioni</h2>
@@ -905,7 +964,7 @@ function periodoBozza() {
 const GRUPPO_DI = {
   SCARICO_ZIP: 'zip', RIFORNIMENTO: 'rif', CONTROLLO_POSTO: 'ctrl', AMMANCO: 'ctrl', STORICO_IMPORTATO: 'imp',
   MODIFICA_MANUALE: 'corr', CORREZIONE_MAGAZZINO: 'corr', CARICO_MANUALE: 'corr', NUOVO_PRODOTTO: 'corr', CANCELLAZIONE_INVENTARIO: 'corr', ARTICOLO_ELIMINATO: 'corr', ZIP_ELIMINATO: 'corr',
-  DAL_MAGAZZINO: 'int', ECCESSO_MAGAZZINO: 'int', REGOLA_MAGAZZINO: 'int', REINTEGRO_MAGAZZINO: 'int', MODIFICA_ARTICOLO: 'int',
+  NEGOZIO: 'neg', BLISTER: 'neg', MATERIALE: 'neg', DAL_MAGAZZINO: 'int', ECCESSO_MAGAZZINO: 'int', REGOLA_MAGAZZINO: 'int', REINTEGRO_MAGAZZINO: 'int', MODIFICA_ARTICOLO: 'int',
 };
 const ASPETTO_EV = {
   zip: ['#ff6b81', 'Prelievi dallo ZIP', L.zipprel],
@@ -914,6 +973,7 @@ const ASPETTO_EV = {
   corr: ['#0a84ff', 'Correzione', L.matita],
   imp: ['#8e8e93', 'Storico importato', L.scarica],
   int: ['#636366', 'Distributore ↔ magazzino', L.frecce],
+  neg: ['#30b0c7', 'Materiale da ordinare', L.negozio],
 };
 // i pezzi presi dallo scaffale durante un rifornimento fanno parte del rifornimento
 function gruppoDi(m) { return m.tipo === 'DAL_MAGAZZINO' && m.rif ? 'rif' : GRUPPO_DI[m.tipo] || 'corr'; }
@@ -969,7 +1029,7 @@ function storico() {
   return `
   <h1>Storico</h1>
   <label class="cerca">${ico.cerca}<span class="nascosto">Cerca nello storico</span><input id="cerca-st" type="search" placeholder="Cerca un articolo" value="${esc(ui.cercaStorico)}" data-input="cerca-storico" autocomplete="off"></label>
-  <div class="chips">${chip('tutti', 'Tutto')}${chip('zip', 'Prelievi')}${chip('rif', 'Rifornimenti')}${chip('ctrl', 'Controlli')}${chip('corr', 'Correzioni')}${chip('imp', 'Storico vecchio')}</div>
+  <div class="chips">${chip('tutti', 'Tutto')}${chip('zip', 'Prelievi')}${chip('rif', 'Rifornimenti')}${chip('ctrl', 'Controlli')}${chip('corr', 'Correzioni')}${chip('neg', 'Negozio')}${chip('imp', 'Storico vecchio')}</div>
   <div class="st-somme"><div><span>Prelevati</span><strong class="meno">${num(-tot('zip'))}</strong></div><div><span>Riportati</span><strong class="piu-t">${num(tot('rif'))}</strong></div><div><span>Eventi</span><strong>${num(eventi.length)}</strong></div></div>
   <div class="st-barra"><select id="st-mese" data-a-cambio="st-mese" aria-label="Mese"><option value="">Tutti i mesi</option>${mesi.map((m) => `<option value="${m}" ${ui.meseStorico === m ? 'selected' : ''}>${new Date(m + '-15').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</option>`).join('')}</select>
     <button type="button" class="btn vuoto piccolo" data-a="esporta-storico">Esporta</button>${ui.meseStorico ? '<button type="button" class="btn pericolo piccolo" data-a="cancella-mese">Cancella</button>' : ''}</div>
@@ -990,6 +1050,7 @@ const ICONE = {
   riepilogo: ['#af52de', L.riepilogo],
   storico: ['#5e5ce6', L.storico],
   magazzino: ['#a2845e', L.magazzino],
+  negozio: ['#30b0c7', L.negozio],
   inventario: ['#30b0c7', L.inventario],
   zipimportati: ['#34c759', L.zip],
   storicoimporta: ['#64d2ff', L.scarica],
@@ -1583,6 +1644,13 @@ const azioni = {
   'chiudi': () => chiudiFoglio(),
   'articolo': (el) => foglioArticolo(el.dataset.codice),
   'modifica-articolo': (el) => foglioArticolo(el.dataset.codice, true),
+  'blister-modifica': () => { ui.blisterModifica = !ui.blisterModifica; disegna(); },
+  'neg-mod': (el) => { ui.negMod = el.dataset.codice || ''; disegna(); },
+  'neg-nuovo': () => { ui.negNuovo = !ui.negNuovo; disegna(); },
+  'mat-nuovo': () => { ui.matNuovo = !ui.matNuovo; disegna(); },
+  'mat-mod': (el) => { ui.matMod = el.dataset.codice || ''; disegna(); },
+  'mat-elimina': async (el) => { const k = el.dataset.codice; if (!confirm(`Elimino il codice ${k}?`)) return; await cambia(() => g.eliminaMateriale(k), `${k} eliminato.`); ui.matMod = ''; disegna(); },
+  'neg-togli': async (el) => { const k = el.dataset.codice; if (!confirm(`Smetto di seguire ${k} in negozio?`)) return; await cambia(() => g.impostaNegozio(k, '', ''), `${k}: non lo seguo più.`); ui.negMod = ''; disegna(); },
   'giorno-zip': (el) => foglioGiorno(el.dataset.giorno),
   'elimina-articolo': async (el) => { if (!confirm(`Elimino ${el.dataset.codice}? Spariscono anche i suoi abbinamenti. Lo storico resta.`)) return; await backupLocale(`prima di eliminare ${el.dataset.codice}`); cambia(() => g.eliminaArticolo(el.dataset.codice), 'Articolo eliminato.').then(chiudiFoglio); },
   'pdf-inventario': async (el) => { el.disabled = true; try { const ora = new Date(); const b = await pdfInventario(g.elenco(), `${Object.keys(g.s.prodotti).length} articoli · giacenze al ${ora.toLocaleDateString('it-IT')} ${ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`); await condividi(new File([b], `Inventario_${isoIta(oggiIso()).replace(/\//g, '-')}.pdf`, { type: 'application/pdf' }), 'Inventario distributore'); } catch (e) { avviso('PDF non creato: ' + e.message, true); } el.disabled = false; },
@@ -1661,7 +1729,7 @@ const azioni = {
     const mag = g.riempimentiDaMagazzino(), pmag = mag.reduce((t, x) => t + x.dal_magazzino, 0);
     const testoMag = pmag ? ` Dal magazzino: <b>${num(pmag)} pezzi</b> di <b>${mag.length} articoli</b>.` : '';
     if (!await chiediConferma(righe.length ? { titolo: 'Stampo e registro?', si: 'Sì, stampa e registra',
-      testo: `Creo il PDF con <b>${num(pezzi)} pezzi nuovi</b> di <b>${righe.length} articoli</b> e registro il rifornimento.${testoMag}<br><br><small class="tenue">${esc(periodoBozza())}. Si può annullare.</small>` }
+      testo: `Creo il PDF con <b>${num(pezzi)} pezzi nuovi</b> di <b>${righe.length} articoli</b> e registro il rifornimento.${testoMag}${(() => { const n = g.blisterDaUsare(); return n ? ` Usi <b>${num(n)} blister</b>.` : ''; })()}<br><br><small class="tenue">${esc(periodoBozza())}. Si può annullare.</small>` }
       : { titolo: 'Registro dal magazzino?', si: 'Sì, registra', testo: `Nessun pezzo nuovo.${testoMag}<br><br><small class="tenue">Si può annullare.</small>` })) return;
     el.disabled = true;
     try {
@@ -1674,7 +1742,7 @@ const azioni = {
       const file = await filePdfRifornimento();          // prima il PDF: se non si crea, non registro niente
       await backupLocale('prima del rifornimento');
       const r = g.rifornimentoFatto(); await salva(); disegna();
-      avviso(`Rifornimento registrato: ${r.articoli} articoli, ${r.pezzi} pezzi${r.dal_magazzino ? ` (${r.dal_magazzino} dal magazzino)` : ''}.`);
+      avviso(`Rifornimento registrato: ${r.articoli} articoli, ${r.pezzi} pezzi${r.dal_magazzino ? ` (${r.dal_magazzino} dal magazzino)` : ''}${r.blister ? ` · ${r.blister} blister` : ''}.`);
       if (colleghiAttivo() && drive.token()) drive.salvaPerColleghi('pdf', 'Ultimo rifornimento.pdf', 'application/pdf', new Uint8Array(await file.arrayBuffer())).catch((e) => console.warn('PDF per i colleghi', e));
       await condividi(file, 'Rifornimento distributore');
     } catch (e) { avviso('Non fatto: ' + e.message, true); }
@@ -1779,6 +1847,44 @@ document.addEventListener('submit', (e) => {
     }
     const pr = g.prodotto(f.dataset.codice); if (pr) { pr.in_blister = !!(pb && Number(pb) > 0); pr.pezzi_blister = pr.in_blister ? Math.round(Number(pb)) : null; }
     cambia(() => g.modificaArticolo(f.dataset.codice, dati), 'Articolo salvato.').then(() => foglioArticolo(f.dataset.codice));
+  }
+  if (f.id === 'form-blister') {
+    const d = Object.fromEntries(new FormData(f));
+    cambia(() => g.impostaBlister(d), 'Blister salvati.').then(() => { ui.blisterModifica = false; disegna(); });
+    return;
+  }
+  if (f.id === 'form-blister-arrivo') {
+    cambia(() => g.arrivoBlister(new FormData(f).get('n')), (t) => `Blister in negozio: ${num(t)}.`);
+    return;
+  }
+  if (f.classList.contains('form-neg-arrivo')) {
+    cambia(() => g.arrivoNegozio(f.dataset.codice, new FormData(f).get('n')), (t) => `${f.dataset.codice} in negozio: ${num(t)}.`);
+    return;
+  }
+  if (f.classList.contains('form-neg')) {
+    const d = Object.fromEntries(new FormData(f));
+    cambia(() => g.impostaNegozio(f.dataset.codice, d.negozio, d.soglia), 'Salvato.').then(() => { ui.negMod = ''; disegna(); });
+    return;
+  }
+  if (f.classList.contains('form-mat-muovi')) {
+    const n = Number(new FormData(f).get('n')) || 0, verso = e.submitter && e.submitter.value === '-' ? -1 : 1;
+    cambia(() => g.muoviMateriale(f.dataset.codice, n * verso), (t) => `${f.dataset.codice} in negozio: ${num(t)}.`);
+    return;
+  }
+  if (f.classList.contains('form-mat')) {
+    const d = Object.fromEntries(new FormData(f)); delete d.codice;
+    cambia(() => g.modificaMateriale(f.dataset.codice, d), 'Salvato.').then(() => { ui.matMod = ''; disegna(); });
+    return;
+  }
+  if (f.id === 'form-mat-nuovo') {
+    const d = Object.fromEntries(new FormData(f));
+    cambia(() => g.aggiungiMateriale(d), (m) => `${m.codice} aggiunto.`).then((m) => { if (m) { ui.matNuovo = false; disegna(); } });
+    return;
+  }
+  if (f.id === 'form-neg-nuovo') {
+    const d = Object.fromEntries(new FormData(f));
+    cambia(() => g.impostaNegozio(d.codice, d.negozio, d.soglia), `${d.codice} aggiunto.`).then(() => { ui.negNuovo = false; disegna(); });
+    return;
   }
   if (f.dataset.sospesa !== undefined) {
     const codice = String(new FormData(f).get('codice') || '').trim().toUpperCase();

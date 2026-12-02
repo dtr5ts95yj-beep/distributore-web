@@ -8,7 +8,7 @@ export const TIPI = {
   STORICO_IMPORTATO: 'Storico importato', REINTEGRO_MAGAZZINO: 'Reintegro magazzino',
   CORREZIONE_MAGAZZINO: 'Correzione magazzino', ECCESSO_MAGAZZINO: 'Eccesso a magazzino',
   DAL_MAGAZZINO: 'Dal magazzino al distributore', REGOLA_MAGAZZINO: 'Ricalcolo con la regola nuova del magazzino', AMMANCO: 'Ammanco', CONTROLLO_POSTO: 'Controllo sul posto',
-  ZIP_ELIMINATO: 'ZIP annullato', CANCELLAZIONE_INVENTARIO: 'Azzeramento giacenze', ARTICOLO_ELIMINATO: 'Articolo eliminato',
+  ZIP_ELIMINATO: 'ZIP annullato', CANCELLAZIONE_INVENTARIO: 'Azzeramento giacenze', ARTICOLO_ELIMINATO: 'Articolo eliminato', NEGOZIO: 'Giacenza negozio', BLISTER: 'Blister', MATERIALE: 'Materiale da ordinare',
 };
 
 export const chiave = (t) => String(t ?? '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -181,7 +181,7 @@ export function barre128(testo) {
 export function statoVuoto() {
   return {
     formato: 'distributore-web', versione: 1, prodotti: {}, abbinamenti: [], ignorate: [], movimenti: [],
-    consumi: {}, zip: [], bozza: [], sospese: [], giorni_ignorati: [], rifornimenti: [], controlli: [], esiti_controlli: [], scorte_calcolate_il: '',
+    consumi: {}, zip: [], bozza: [], sospese: [], giorni_ignorati: [], rifornimenti: [], controlli: [], esiti_controlli: [], scorte_calcolate_il: '', blister: { giacenza: null, soglia: null, costo: null }, materiali: [],
     impostazioni: { zip_partenza: '', drive_cartella_id: '', drive_cartella_nome: '' }, aggiornato: '',
   };
 }
@@ -622,6 +622,16 @@ export class Gestionale {
         this._mov('DAL_MAGAZZINO', m.codice, p.descrizione, -q, prima, p.quantita, 'Rifornimento annullato', `Ripristinato il rifornimento del ${isoIta(e.data_ora.slice(0, 10))}: ${q} pezzi tornano sullo scaffale`, ora);
         const b = this.s.bozza.find((x) => x.codice === m.codice);
         if (b) { b.quantita += q; b.proposta += q; } else this.s.bozza.push({ codice: m.codice, descrizione: p.descrizione, proposta: q, quantita: q });
+      }
+      for (const m of this.s.movimenti.filter((x) => x.tipo === 'NEGOZIO' && Number(x.quantita) < 0 && suoi(x))) {
+        const p = this.s.prodotti[m.codice]; m.annullato = true; if (!p || p.negozio == null) continue;
+        const pn = p.negozio; p.negozio = pn - Number(m.quantita);
+        this._mov('NEGOZIO', m.codice, p.descrizione, p.negozio - pn, p.quantita, p.quantita, 'Rifornimento annullato', `Negozio ${pn} → ${p.negozio}`, ora);
+      }
+      for (const m of this.s.movimenti.filter((x) => x.tipo === 'BLISTER' && Number(x.quantita) < 0 && suoi(x))) {
+        m.annullato = true; const B = this.s.blister; if (B.giacenza == null) continue;
+        const pb = B.giacenza; B.giacenza = pb - Number(m.quantita);
+        this._mov('BLISTER', 'BLISTER', 'Blister', B.giacenza - pb, null, null, 'Rifornimento annullato', `Blister ${pb} → ${B.giacenza}`, ora);
       }
       for (const z of this.s.zip) if (z.rifornito === e.data_ora) delete z.rifornito;
       this.s.rifornimenti = this.s.rifornimenti.filter((r) => (r.id || r.data_ora) !== e.chiave && r.data_ora !== e.data_ora);
@@ -1107,6 +1117,10 @@ export class Gestionale {
       p.quantita += b.quantita; pezzi += b.quantita;
       this._mov('RIFORNIMENTO', p.codice, p.descrizione, b.quantita, prima, p.quantita, 'Rifornimento',
         b.quantita !== b.proposta ? `Quantità modificata (proposta ${b.proposta})` : '', ora);
+      if (p.negozio != null) {   // i pezzi nuovi escono dalla giacenza del negozio
+        const pn = p.negozio; p.negozio = Math.max(0, pn - b.quantita);
+        this._mov('NEGOZIO', p.codice, p.descrizione, p.negozio - pn, p.quantita, p.quantita, 'Rifornimento', `Negozio ${pn} → ${p.negozio}`, ora);
+      }
       // pezzi segnati nel controllo sul posto e non ancora scalati dallo ZIP: mancano già dal distributore,
       // quindi non sono "oltre il carico" e non vanno in magazzino (li scala lo ZIP quando arriva)
       const sospesi = this._sospesi(p.codice);
@@ -1128,13 +1142,19 @@ export class Gestionale {
       const b = this.s.bozza.find((y) => y.codice === x.codice);
       if (b) b.dal_magazzino = dal; else this.s.bozza.push({ codice: x.codice, descrizione: p.descrizione, proposta: 0, quantita: 0, dal_magazzino: dal });
     }
+    // i blister che ho riempito con i pezzi nuovi escono dalla mia giacenza di blister
+    const bl = this.blisterDaUsare(righe), B = this.s.blister;
+    if (bl > 0 && B.giacenza != null) {
+      const pb = B.giacenza; B.giacenza = Math.max(0, pb - bl);
+      this._mov('BLISTER', 'BLISTER', 'Blister', B.giacenza - pb, null, null, 'Rifornimento', `Blister ${pb} → ${B.giacenza}`, ora);
+    }
     const articoli = new Set([...righe.map((b) => b.codice), ...daMag.map((x) => x.codice)]).size;
     for (const m of this.s.movimenti.slice(inizio)) m.rif = id;          // per annullarlo con precisione
     for (const z of this.s.zip) if (!z.rifornito) z.rifornito = ora;      // calendario: rosso = già riportato
     this.s.rifornimenti.push({ id, data_ora: ora, articoli, pezzi, righe: this.s.bozza.filter((b) => b.quantita > 0 || b.dal_magazzino > 0).map((b) => ({ ...b })) });
     this.s.bozza = [];
     this._tocca();
-    return { articoli, pezzi, dal_magazzino: daMag.reduce((t, x) => t + x.dal_magazzino, 0) };
+    return { articoli, pezzi, dal_magazzino: daMag.reduce((t, x) => t + x.dal_magazzino, 0), blister: bl };
   }
 
   /** Cambia il codice AS400 di un articolo ovunque: giacenze, storico, abbinamenti, rifornimento, controlli. */
@@ -1170,8 +1190,12 @@ export class Gestionale {
       const m = num(campi.magazzino) ?? 0;
       if (m !== (p.magazzino || 0)) { this._mov('CORREZIONE_MAGAZZINO', codice, p.descrizione, m - (p.magazzino || 0), p.quantita, p.quantita, 'Modifica a mano', `Magazzino ${p.magazzino || 0} → ${m}`, ora); p.magazzino = m; }
     }
+    if ('negozio' in campi) {
+      const n = num(campi.negozio), pn = p.negozio ?? null;
+      if (n !== pn) { p.negozio = n == null ? null : Math.max(0, n); this._mov('NEGOZIO', codice, p.descrizione, (p.negozio ?? 0) - (pn ?? 0), p.quantita, p.quantita, 'Modifica a mano', `Negozio ${pn ?? '—'} → ${p.negozio ?? '—'}`, ora); }
+    }
     const cambi = [];
-    for (const k of ['carico_completo', 'scorta_minima', 'pezzi_spira']) {
+    for (const k of ['carico_completo', 'scorta_minima', 'pezzi_spira', 'soglia_negozio']) {
       if (k in campi) { const v = num(campi[k]); if (v !== p[k]) { cambi.push(`${k.replace('_', ' ')} ${p[k] ?? '—'} → ${v ?? '—'}`); p[k] = v; } }
     }
     if ('descrizione' in campi && chiave(campi.descrizione) && campi.descrizione.trim() !== p.descrizione) {
@@ -1180,6 +1204,118 @@ export class Gestionale {
     if (cambi.length) this._mov('MODIFICA_ARTICOLO', codice, p.descrizione, 0, p.quantita, p.quantita, 'Modifica a mano', cambi.join(', '), ora);
     this.riempiDaMagazzino('Dopo una modifica');
     this._tocca();
+  }
+
+  /** Segui (o smetti di seguire, con negozio vuoto) la giacenza in negozio di un articolo, con la soglia di riordino. */
+  impostaNegozio(codice, negozio, soglia) {
+    const p = this.s.prodotti[codice];
+    if (!p) throw new Error('Scegli l\'articolo.');
+    const n = (v) => (v === '' || v == null ? null : Math.max(0, Math.round(Number(v)) || 0));
+    const nn = n(negozio), pn = p.negozio ?? null;
+    if (nn !== pn) this._mov('NEGOZIO', codice, p.descrizione, (nn ?? 0) - (pn ?? 0), p.quantita, p.quantita, 'Modifica a mano', `Negozio ${pn ?? '—'} → ${nn ?? '—'}`);
+    p.negozio = nn; p.soglia_negozio = nn == null ? null : n(soglia);
+    this._tocca();
+  }
+
+  /** Arrivato l'ordine dal fornitore: i pezzi entrano nella giacenza del negozio. */
+  arrivoNegozio(codice, n) {
+    const p = this.s.prodotti[codice];
+    if (!p) throw new Error('Articolo non trovato.');
+    n = Math.round(Number(n)); if (!(n > 0)) throw new Error('Scrivi quante ne sono arrivate.');
+    const pn = p.negozio ?? 0; p.negozio = pn + n;
+    this._mov('NEGOZIO', codice, p.descrizione, n, p.quantita, p.quantita, 'Arrivo dal fornitore', `Negozio ${pn} → ${p.negozio}`);
+    this._tocca();
+    return p.negozio;
+  }
+
+  /** Articoli di cui segui la giacenza del negozio: consumo medio degli ultimi 30 giorni e settimane che durano. */
+  negozio(oggi = oggiIso()) {
+    return Object.values(this.s.prodotti).filter((p) => p.negozio != null).map((p) => {
+      const alGiorno = this._consumoTra(p.codice, piuGiorni(oggi, -29), oggi) / 30;
+      const settimane = alGiorno > 0 ? Math.floor(p.negozio / alGiorno / 7) : null;
+      const sotto = p.soglia_negozio != null && p.negozio < p.soglia_negozio;
+      return { codice: p.codice, descrizione: p.descrizione, negozio: p.negozio, soglia: p.soglia_negozio ?? null, alGiorno, settimane, sotto };
+    }).sort((a, b) => (b.sotto - a.sotto) || ((a.settimane ?? 1e9) - (b.settimane ?? 1e9)) || a.codice.localeCompare(b.codice));
+  }
+
+  /** Da ordinare al fornitore: articoli del negozio e blister sotto la soglia di riordino. */
+  daOrdinare(oggi = oggiIso()) {
+    const b = this.blisterInfo(oggi);
+    return [...(b.sotto ? [{ codice: 'Blister', descrizione: 'Blister', negozio: b.giacenza, soglia: b.soglia, blister: true }] : []), ...this.negozio(oggi).filter((x) => x.sotto),
+      ...this.materiali().filter((m) => m.sotto).map((m) => ({ ...m, negozio: m.giacenza }))];
+  }
+
+  // ------------------------------------------------------------ materiali liberi: codici che ordini tu, fuori dal distributore
+  materiali() {
+    return (this.s.materiali || []).map((m) => ({ ...m, sotto: m.giacenza != null && m.soglia != null && m.giacenza < m.soglia }))
+      .sort((a, b) => (b.sotto - a.sotto) || a.codice.localeCompare(b.codice));
+  }
+  _numMat(v, dec = false) { if (v === '' || v == null) return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.max(0, dec ? n : Math.round(n)) : null; }
+  aggiungiMateriale(c) {
+    const codice = String(c.codice || '').trim().toUpperCase();
+    if (!codice) throw new Error('Scrivi il codice.');
+    if ((this.s.materiali ||= []).some((m) => m.codice === codice)) throw new Error(`Il codice ${codice} c'è già.`);
+    if (this.s.prodotti[codice]) throw new Error(`${codice} è un articolo del distributore: usa "Segui un articolo del distributore".`);
+    const m = { codice, descrizione: String(c.descrizione || '').trim(), giacenza: this._numMat(c.giacenza) ?? 0, soglia: this._numMat(c.soglia), costo: this._numMat(c.costo, true) };
+    this.s.materiali.push(m);
+    this._mov('MATERIALE', codice, m.descrizione, m.giacenza, null, null, 'Nuovo codice', `Giacenza ${m.giacenza}`);
+    this._tocca();
+    return m;
+  }
+  modificaMateriale(codice, c) {
+    const m = (this.s.materiali || []).find((x) => x.codice === codice); if (!m) throw new Error('Codice non trovato.');
+    if ('descrizione' in c) m.descrizione = String(c.descrizione || '').trim();
+    if ('giacenza' in c) { const gN = this._numMat(c.giacenza) ?? 0; if (gN !== m.giacenza) { this._mov('MATERIALE', codice, m.descrizione, gN - m.giacenza, null, null, 'Modifica a mano', `Giacenza ${m.giacenza} → ${gN}`); m.giacenza = gN; } }
+    if ('soglia' in c) m.soglia = this._numMat(c.soglia);
+    if ('costo' in c) m.costo = this._numMat(c.costo, true);
+    this._tocca();
+  }
+  /** + arrivati dal fornitore, − usati in negozio. */
+  muoviMateriale(codice, n) {
+    const m = (this.s.materiali || []).find((x) => x.codice === codice); if (!m) throw new Error('Codice non trovato.');
+    n = Math.round(Number(n)); if (!n) throw new Error('Scrivi quanti.');
+    const pr = m.giacenza; m.giacenza = Math.max(0, pr + n);
+    this._mov('MATERIALE', codice, m.descrizione, m.giacenza - pr, null, null, n > 0 ? 'Arrivo dal fornitore' : 'Usati', `Giacenza ${pr} → ${m.giacenza}`);
+    this._tocca();
+    return m.giacenza;
+  }
+  eliminaMateriale(codice) {
+    this.s.materiali = (this.s.materiali || []).filter((m) => m.codice !== codice);
+    this._mov('MATERIALE', codice, '', 0, null, null, 'Codice eliminato', '');
+    this._tocca();
+  }
+
+  /** Quanti blister servono per i pezzi nuovi: per ogni articolo in blister, blister interi. */
+  blisterDaUsare(righe = this.s.bozza) {
+    return righe.reduce((t, b) => { const p = this.s.prodotti[b.codice]; return t + (p && p.in_blister && p.pezzi_blister > 0 && b.quantita > 0 ? Math.ceil(b.quantita / p.pezzi_blister) : 0); }, 0);
+  }
+
+  /** La mia giacenza di blister: soglia, costo, quanti ne ho usati nell'ultimo mese e quanto durano. */
+  blisterInfo(oggi = oggiIso()) {
+    const B = this.s.blister || {}, da = piuGiorni(oggi, -29);
+    const usati30 = this.s.movimenti.filter((m) => m.tipo === 'BLISTER' && m.origine === 'Rifornimento' && !m.annullato && (m.data_ora || '').slice(0, 10) >= da).reduce((t, m) => t - Number(m.quantita || 0), 0);
+    const settimane = B.giacenza != null && usati30 > 0 ? Math.floor(B.giacenza / (usati30 / 30) / 7) : null;
+    return { giacenza: B.giacenza ?? null, soglia: B.soglia ?? null, costo: B.costo ?? null, usati30, settimane,
+      sotto: B.giacenza != null && B.soglia != null && B.giacenza < B.soglia };
+  }
+
+  /** Imposta giacenza, soglia e costo dei blister (vuoto = non seguo). */
+  impostaBlister(campi) {
+    const B = this.s.blister, n = (v) => (v === '' || v == null ? null : Math.max(0, Math.round(Number(v))));
+    const c = campi.costo === '' || campi.costo == null ? null : Math.max(0, Number(String(campi.costo).replace(',', '.')) || 0);
+    const g = n(campi.giacenza);
+    if (g !== (B.giacenza ?? null)) { this._mov('BLISTER', 'BLISTER', 'Blister', (g ?? 0) - (B.giacenza ?? 0), null, null, 'Modifica a mano', `Blister ${B.giacenza ?? '—'} → ${g ?? '—'}`); B.giacenza = g; }
+    B.soglia = n(campi.soglia); B.costo = c;
+    this._tocca();
+  }
+
+  /** Arrivato l'ordine dei blister dal fornitore. */
+  arrivoBlister(n) {
+    n = Math.round(Number(n)); if (!(n > 0)) throw new Error('Scrivi quanti ne sono arrivati.');
+    const B = this.s.blister, pb = B.giacenza ?? 0; B.giacenza = pb + n;
+    this._mov('BLISTER', 'BLISTER', 'Blister', n, null, null, 'Arrivo dal fornitore', `Blister ${pb} → ${B.giacenza}`);
+    this._tocca();
+    return B.giacenza;
   }
 
   nuovoArticolo(codice, descrizione) {
