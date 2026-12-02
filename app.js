@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '8.7';
+const VERSIONE = '8.8';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -1722,7 +1722,7 @@ const azioni = {
     const mag = g.riempimentiDaMagazzino(), pmag = mag.reduce((t, x) => t + x.dal_magazzino, 0);
     const testoMag = pmag ? ` Dal magazzino: <b>${num(pmag)} pezzi</b> di <b>${mag.length} articoli</b>.` : '';
     if (!await chiediConferma(righe.length ? { titolo: 'Stampo e registro?', si: 'Sì, stampa e registra',
-      testo: `Creo il PDF con <b>${num(pezzi)} pezzi nuovi</b> di <b>${righe.length} articoli</b> e registro il rifornimento.${testoMag}${(() => { const n = g.blisterDaUsare(); return n ? ` Usi <b>${num(n)} blister</b>.` : ''; })()}<br><br><small class="tenue">${esc(periodoBozza())}. Si può annullare.</small>` }
+      testo: `Creo il PDF con <b>${num(pezzi)} pezzi nuovi</b> di <b>${righe.length} articoli</b> e registro il rifornimento.${testoMag}<br><br><small class="tenue">${esc(periodoBozza())}. Si può annullare.</small>` }
       : { titolo: 'Registro dal magazzino?', si: 'Sì, registra', testo: `Nessun pezzo nuovo.${testoMag}<br><br><small class="tenue">Si può annullare.</small>` })) return;
     el.disabled = true;
     try {
@@ -1735,7 +1735,7 @@ const azioni = {
       const file = await filePdfRifornimento();          // prima il PDF: se non si crea, non registro niente
       await backupLocale('prima del rifornimento');
       const r = g.rifornimentoFatto(); await salva(); disegna();
-      avviso(`Rifornimento registrato: ${r.articoli} articoli, ${r.pezzi} pezzi${r.dal_magazzino ? ` (${r.dal_magazzino} dal magazzino)` : ''}${r.blister ? ` · ${r.blister} blister` : ''}.`);
+      avviso(`Rifornimento registrato: ${r.articoli} articoli, ${r.pezzi} pezzi${r.dal_magazzino ? ` (${r.dal_magazzino} dal magazzino)` : ''}.`);
       if (colleghiAttivo() && drive.token()) drive.salvaPerColleghi('pdf', 'Ultimo rifornimento.pdf', 'application/pdf', new Uint8Array(await file.arrayBuffer())).catch((e) => console.warn('PDF per i colleghi', e));
       await condividi(file, 'Rifornimento distributore');
     } catch (e) { avviso('Non fatto: ' + e.message, true); }
