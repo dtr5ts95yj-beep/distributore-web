@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '9.4';
+const VERSIONE = '9.5';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -673,7 +673,7 @@ function articoli() {
   const q = chiave(ui.cerca);
   const tutti = g.elenco();
   const filtri = { tutti: () => true, sotto: (p) => p.sotto || p.negativo, magazzino: (p) => p.magazzino > 0, riordino: (p) => p.sotto || p.negativo || (p.quantita <= 0 && !(p.magazzino > 0)) };
-  const el = tutti.filter(filtri[ui.filtro]).filter((p) => !q || chiave(p.codice + ' ' + p.descrizione).includes(q));
+  const el = tutti.filter(filtri[ui.filtro]).filter((p) => trovaParole(chiave(p.codice + ' ' + p.descrizione), q));
   if (ui.ordine === 'prelevati') el.sort((a, b) => (giroArt[b.codice] || 0) - (giroArt[a.codice] || 0) || a.codice.localeCompare(b.codice));
   const chip = (k, t, n) => `<button type="button" class="chip" data-a="filtro" data-filtro="${k}" aria-pressed="${ui.filtro === k}">${t} ${n}</button>`;
   return `
@@ -1589,9 +1589,11 @@ function segnaAttuale(riga) {
   document.querySelectorAll('.ctrl-riga.attuale').forEach((r) => r.classList.remove('attuale'));
   if (riga) riga.classList.add('attuale');
 }
+// ricerca a parole: tutte le parole scritte devono esserci, in qualsiasi ordine ("punta 5" trova PUNTA FERRO MM 5)
+const trovaParole = (testo, q) => !q || q.split(' ').every((p) => testo.includes(p));
 function filtraCtrl(testo) {
   const q = chiave(testo); let vis = [];
-  document.querySelectorAll('#ctrl-lista .ctrl-riga').forEach((r) => { r.hidden = !!q && !r.dataset.cerca.includes(q); if (!r.hidden) vis.push(r); });
+  document.querySelectorAll('#ctrl-lista .ctrl-riga').forEach((r) => { r.hidden = !trovaParole(r.dataset.cerca, q); if (!r.hidden) vis.push(r); });
   const esatta = q && vis.find((r) => chiave(r.dataset.codice) === q);
   segnaAttuale(q ? (esatta || (vis.length === 1 ? vis[0] : null)) : null);
 }
