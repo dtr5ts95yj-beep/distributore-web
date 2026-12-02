@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '8.6';
+const VERSIONE = '8.7';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -815,16 +815,15 @@ function negozio() {
   <h2>Blister</h2>
   ${b.giacenza == null || ui.blisterModifica ? `<form id="form-blister" class="carta" style="gap:10px">
     <div class="griglia2"><div class="campo"><label for="bl-g">Blister in negozio</label><input id="bl-g" name="giacenza" type="number" inputmode="numeric" value="${b.giacenza ?? ''}"></div>
-    <div class="campo"><label for="bl-s">Ordina sotto</label><input id="bl-s" name="soglia" type="number" inputmode="numeric" value="${b.soglia ?? ''}"></div>
-    <div class="campo"><label for="bl-c">Costo di un blister €</label><input id="bl-c" name="costo" type="text" inputmode="decimal" value="${b.costo != null ? String(b.costo).replace('.', ',') : ''}"></div></div>
+    <div class="campo"><label for="bl-s">Ordina sotto</label><input id="bl-s" name="soglia" type="number" inputmode="numeric" value="${b.soglia ?? ''}"></div></div>
     <small class="tenue">Scalo i blister quando registri un rifornimento: pezzi nuovi ÷ pezzi per blister.</small>
     <div class="affianca">${b.giacenza != null ? '<button type="button" class="btn vuoto" data-a="blister-modifica">Annulla</button>' : ''}<button type="submit" class="btn">Salva</button></div></form>`
   : `<div class="carta ${b.sotto ? 'avviso-carta' : ''}">
     <div class="riga-titolo"><span><b>In negozio</b><small class="tenue" style="display:block">${b.soglia != null ? `ordina sotto ${num(b.soglia)}` : 'soglia non impostata'}${b.settimane != null ? ` · circa ${b.settimane} ${b.settimane === 1 ? 'settimana' : 'settimane'}` : ''}</small></span><strong style="font-size:28px;color:${b.sotto ? 'var(--arancio)' : 'var(--testo)'}">${num(b.giacenza)}</strong></div>
     ${b.sotto ? '<div style="color:var(--arancio);font-weight:700">Da ordinare al fornitore</div>' : ''}
-    <small class="tenue">Usati negli ultimi 30 giorni: <b style="color:var(--testo)">${num(b.usati30)}</b>${b.costo != null ? ` · ${euro(b.usati30 * b.costo)} · in negozio ${euro(b.giacenza * b.costo)}` : ''}${g.blisterDaUsare() ? ` · per il prossimo rifornimento ne servono ${num(g.blisterDaUsare())}` : ''}</small>
+    <small class="tenue">Usati negli ultimi 30 giorni: <b style="color:var(--testo)">${num(b.usati30)}</b>${g.blisterDaUsare() ? ` · per il prossimo rifornimento ne servono ${num(g.blisterDaUsare())}` : ''}</small>
     <form id="form-blister-arrivo" class="affianca"><input name="n" type="number" inputmode="numeric" min="1" placeholder="Arrivati" aria-label="Blister arrivati" style="flex:1;min-width:0"><button type="submit" class="btn piccolo">+ Arrivati</button></form>
-    <button type="button" class="link" data-a="blister-modifica">Modifica giacenza, soglia e costo</button>
+    <button type="button" class="link" data-a="blister-modifica">Modifica giacenza e soglia</button>
   </div>`}
   ${art.length ? '<h2>Articoli del distributore</h2>' : ''}
   ${art.map((x) => ui.negMod === x.codice ? `<form class="carta form-neg" data-codice="${esc(x.codice)}">
@@ -838,15 +837,9 @@ function negozio() {
       ${x.sotto ? '<div style="color:var(--arancio);font-weight:700">Da ordinare al fornitore</div>' : ''}
       <form class="affianca form-neg-arrivo" data-codice="${esc(x.codice)}"><input name="n" type="number" inputmode="numeric" min="1" placeholder="Arrivate" aria-label="Arrivate ${esc(x.codice)}" style="flex:1;min-width:0"><button type="submit" class="btn piccolo">+ Arrivate</button></form>
       <button type="button" class="link" data-a="neg-mod" data-codice="${esc(x.codice)}">Modifica giacenza e soglia</button></div>`).join('')}
-  ${ui.negNuovo ? `<form id="form-neg-nuovo" class="carta">
-      <b>Segui un articolo del distributore</b><small class="tenue">Scende da solo quando registri un rifornimento.</small>
-      <div class="campo"><label for="nn-cod">Articolo</label>${sceltaCodice('nn-cod', '', Object.keys(g.s.prodotti).filter((k) => g.s.prodotti[k].negozio == null).sort())}</div>
-      <div class="griglia2"><div class="campo"><label for="nn-g">In negozio</label><input id="nn-g" name="negozio" type="number" inputmode="numeric" required></div>
-      <div class="campo"><label for="nn-s">Ordina sotto</label><input id="nn-s" name="soglia" type="number" inputmode="numeric"></div></div>
-      <div class="affianca"><button type="button" class="btn vuoto" data-a="neg-nuovo">Annulla</button><button type="submit" class="btn">Aggiungi</button></div></form>`
-    : ''}
   ${(() => { const mats = g.materiali(), euro = (v) => v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
-    const campi = (m = {}) => `<div class="campo"><label for="mt-c">Codice</label><input id="mt-c" name="codice" type="text" value="${esc(m.codice || '')}" ${m.codice ? 'readonly' : 'required'} autocapitalize="characters"></div>
+    const campi = (m = {}) => `<div class="campo"><label for="mt-c">Codice</label><input id="mt-c" name="codice" type="text" value="${esc(m.codice || '')}" ${m.codice ? 'readonly' : 'required list="mt-lista"'} autocapitalize="characters" autocomplete="off"></div>${m.codice ? '' : `<datalist id="mt-lista">${Object.values(g.s.prodotti).filter((p) => p.negozio == null).sort((a, b) => a.codice.localeCompare(b.codice)).map((p) => `<option value="${esc(p.codice)}">${esc(p.descrizione)}</option>`).join('')}</datalist>
+      <small class="tenue">Scrivi un codice nuovo, oppure uno del distributore: in quel caso scende da solo a ogni rifornimento.</small>`}
       <div class="campo"><label for="mt-d">Descrizione</label><input id="mt-d" name="descrizione" type="text" value="${esc(m.descrizione || '')}"></div>
       <div class="griglia2"><div class="campo"><label for="mt-g">In negozio</label><input id="mt-g" name="giacenza" type="number" inputmode="numeric" value="${m.giacenza ?? ''}"></div>
       <div class="campo"><label for="mt-s">Ordina sotto</label><input id="mt-s" name="soglia" type="number" inputmode="numeric" value="${m.soglia ?? ''}"></div>
@@ -862,7 +855,7 @@ function negozio() {
         <button type="button" class="link" data-a="mat-mod" data-codice="${esc(m.codice)}">Modifica</button></div>`).join('')}
     ${ui.matNuovo ? `<form id="form-mat-nuovo" class="carta"><b>Nuovo codice</b>${campi()}
         <div class="affianca"><button type="button" class="btn vuoto" data-a="mat-nuovo">Annulla</button><button type="submit" class="btn">Aggiungi</button></div></form>` : ''}
-    ${ui.matNuovo || ui.negNuovo ? '' : `<div class="affianca" style="margin-top:14px"><button type="button" class="btn" data-a="mat-nuovo">+ Aggiungi codice</button><button type="button" class="btn secondario" data-a="neg-nuovo">+ Articolo distributore</button></div>`}`; })()}`;
+    ${ui.matNuovo ? '' : `<button type="button" class="btn" data-a="mat-nuovo" style="margin-top:14px">+ Aggiungi codice</button>`}`; })()}`;
 }
 
 // Schermata App: tutte le sezioni come icone, a tutto schermo
@@ -1877,8 +1870,11 @@ document.addEventListener('submit', (e) => {
     return;
   }
   if (f.id === 'form-mat-nuovo') {
-    const d = Object.fromEntries(new FormData(f));
-    cambia(() => g.aggiungiMateriale(d), (m) => `${m.codice} aggiunto.`).then((m) => { if (m) { ui.matNuovo = false; disegna(); } });
+    const d = Object.fromEntries(new FormData(f)), k = String(d.codice || '').trim().toUpperCase();
+    const delDistributore = !!g.prodotto(k);
+    if (delDistributore && g.prodotto(k).negozio != null) { avviso(`${k} c'è già nella lista.`, true); return; }
+    cambia(() => (delDistributore ? (g.impostaNegozio(k, d.giacenza === '' ? 0 : d.giacenza, d.soglia), { codice: k }) : g.aggiungiMateriale(d)),
+      (m) => `${m.codice} aggiunto${delDistributore ? ': scende da solo con i rifornimenti' : ''}.`).then((m) => { if (m) { ui.matNuovo = false; disegna(); } });
     return;
   }
   if (f.id === 'form-neg-nuovo') {
