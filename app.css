@@ -638,3 +638,12 @@ html:not([data-colori]) .sg-c.verde { background: #dcf5e3; } html:not([data-colo
 .ordina-oggi .oo-q { font-weight: 800; font-size: 16px; white-space: nowrap; } .ordina-oggi .oo-q small { font-weight: 600; opacity: .85; font-size: 12px; }
 .ordina-oggi .oo-vai { font-weight: 700; font-size: 13px; opacity: .95; }
 .ctrl-blister { margin: 10px 0; border: 2px solid #30b0c7; border-radius: 16px; } .ctrl-bl-n { width: 56px; height: 40px; text-align: center; font: inherit; font-size: 18px; font-weight: 800; border-radius: 10px; border: 1px solid var(--bordo); background: var(--fondo); color: var(--testo); }
+.ctrl-riga.segnato { background: rgba(255,149,0,.16); box-shadow: inset 4px 0 0 #ff9500; }
+.ctrl-riga.segnato .ctrl-q { color: #e07b00; }
+.ctrl-riga.attuale { background: rgba(52,199,89,.18); box-shadow: inset 0 0 0 2px #34c759; border-radius: 12px; }
+.ctrl-riga.attuale .pm.piu { background: #34c759; }
+.ctrl-barra { display: flex; gap: 10px; align-items: center; }
+.ctrl-barra .btn { flex: 1; min-width: 0; }
+.fab-scan { flex-shrink: 0; width: 56px; height: 56px; border-radius: 28px; border: 0; background: #111; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.3); cursor: pointer; }
+.fab-scan svg { width: 28px; height: 28px; }
+html[data-colori] .fab-scan { background: #fff; color: #111; }

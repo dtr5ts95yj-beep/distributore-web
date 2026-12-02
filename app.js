@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '9.3';
+const VERSIONE = '9.4';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -539,7 +539,7 @@ function controllo() {
       <button type="button" class="pm" data-a="ctrl-meno" data-codice="${esc(k)}" aria-label="Meno ${esc(k)}" ${q ? '' : 'disabled'}>−</button>
       <b class="ctrl-q" aria-live="polite">${q}</b>
       <button type="button" class="pm piu" data-a="ctrl-piu" data-codice="${esc(k)}" aria-label="Più ${esc(k)}">+</button></div>`; }).join('')}</div>
-  <div class="ctrl-barra"><button type="button" class="btn" data-a="ctrl-salva" ${ctrlPieno() ? '' : 'disabled'}>${testoCtrl()}</button></div>
+  <div class="ctrl-barra"><button type="button" class="fab-scan" data-a="scan" data-dove="controllo" aria-label="Cerca con il barcode">${ico.barcode}</button><button type="button" class="btn" data-a="ctrl-salva" ${ctrlPieno() ? '' : 'disabled'}>${testoCtrl()}</button></div>
   </div>`;
 }
 
@@ -1521,7 +1521,7 @@ function ctrlCambia(k, d) {
   const r = ui.controllo.righe, q = Math.max(0, (r[k] || 0) + d);
   if (q) r[k] = q; else delete r[k];
   const riga = document.querySelector(`.ctrl-riga[data-codice="${CSS.escape(k)}"]`);
-  if (riga) { riga.querySelector('.ctrl-q').textContent = q; riga.classList.toggle('segnato', q > 0); riga.querySelector('[data-a="ctrl-meno"]').disabled = !q; }
+  if (riga) { riga.querySelector('.ctrl-q').textContent = q; riga.classList.toggle('segnato', q > 0); if (d > 0) riga.classList.remove('attuale'); riga.querySelector('[data-a="ctrl-meno"]').disabled = !q; }
   const b = document.querySelector('[data-a="ctrl-salva"]'); if (b) { b.textContent = testoCtrl(); b.disabled = !ctrlPieno(); }
   // la riga che stai toccando resta ferma sotto il dito
   const dopo = riga?.getBoundingClientRect().top;
@@ -1584,10 +1584,31 @@ function dopoScan(testo, dove) {
     <div class="affianca"><button type="button" class="btn vuoto" data-a="chiudi">Lascia stare</button><button type="button" class="btn" data-a="associa-bar" data-testo="${esc(testo)}" data-dove="${esc(dove)}">Abbina</button></div>`);
 }
 
+// verifica: la riga che stai guardando è verde (una sola)
+function segnaAttuale(riga) {
+  document.querySelectorAll('.ctrl-riga.attuale').forEach((r) => r.classList.remove('attuale'));
+  if (riga) riga.classList.add('attuale');
+}
+function filtraCtrl(testo) {
+  const q = chiave(testo); let vis = [];
+  document.querySelectorAll('#ctrl-lista .ctrl-riga').forEach((r) => { r.hidden = !!q && !r.dataset.cerca.includes(q); if (!r.hidden) vis.push(r); });
+  const esatta = q && vis.find((r) => chiave(r.dataset.codice) === q);
+  segnaAttuale(q ? (esatta || (vis.length === 1 ? vis[0] : null)) : null);
+}
+
 function vaiAlPezzo(k, dove) {
   if (dove === 'articoli') { foglioArticolo(k); return; }
-  const sel = dove === 'controllo' ? `.ctrl-riga[data-codice="${CSS.escape(k)}"]` : `.inv[data-codice="${CSS.escape(k)}"]`;
-  const cerca = document.getElementById('ctrl-cerca'); if (cerca && cerca.value) { cerca.value = ''; cerca.dispatchEvent(new Event('input', { bubbles: true })); }
+  if (dove === 'controllo') {   // verifica: il codice letto va nella ricerca e la sua riga diventa verde
+    const cerca = document.getElementById('ctrl-cerca');
+    if (cerca) { cerca.value = k; filtraCtrl(k); }
+    const riga = document.querySelector(`.ctrl-riga[data-codice="${CSS.escape(k)}"]`);
+    if (!riga) { avviso(`${k} non è in questa pagina.`, true); return; }
+    segnaAttuale(riga);
+    riga.scrollIntoView({ block: 'center' });
+    avviso(`${k} · ${g.prodotto(k).descrizione}`);
+    return;
+  }
+  const sel = `.inv[data-codice="${CSS.escape(k)}"]`;
   const riga = document.querySelector(sel);
   if (!riga) { avviso(`${k} non è in questa pagina.`, true); return; }
   riga.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1833,7 +1854,7 @@ document.addEventListener('input', (e) => {
     if (d && p) { d.value = p.descrizione || ''; d.dataset.auto = '1'; } else if (d && d.dataset.auto) { d.value = ''; delete d.dataset.auto; }
     return;
   }
-  if (e.target.id === 'ctrl-cerca') { const q = chiave(e.target.value); document.querySelectorAll('.ctrl-riga').forEach((r) => { r.hidden = !!q && !r.dataset.cerca.includes(q); }); return; }
+  if (e.target.id === 'ctrl-cerca') { filtraCtrl(e.target.value); return; }
   if (e.target.dataset.inv) {
     const c = e.target.dataset.inv, v = e.target.value;
     if (v === '') delete ui.inventario[c]; else ui.inventario[c] = v;
@@ -1851,9 +1872,9 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !t.matches || !t.matches('input[type="search"]')) return;
   e.preventDefault();
   const y = window.scrollY; t.blur();
-  const primo = t.id === 'ctrl-cerca' ? [...document.querySelectorAll('.ctrl-riga')].find((r) => !r.hidden)
+  const primo = t.id === 'ctrl-cerca' ? (document.querySelector('#ctrl-lista .ctrl-riga.attuale') || [...document.querySelectorAll('#ctrl-lista .ctrl-riga')].find((r) => !r.hidden))
     : t.id === 'cerca-art' ? document.querySelector('.articolo') : null;
-  if (primo && t.value) primo.scrollIntoView({ block: 'center' }); else window.scrollTo(0, y);
+  if (primo && t.value) { if (t.id === 'ctrl-cerca') segnaAttuale(primo); primo.scrollIntoView({ block: 'center' }); } else window.scrollTo(0, y);
 });
 document.addEventListener('change', (e) => {
   const t = e.target;
