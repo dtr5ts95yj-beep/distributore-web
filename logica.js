@@ -1309,6 +1309,16 @@ export class Gestionale {
     this._tocca();
   }
 
+  /** Blister recuperati al distributore (quelli che non cadono nel contenitore): tornano nella mia giacenza. */
+  recuperaBlister(n) {
+    n = Math.round(Number(n)); if (!(n > 0)) return null;
+    const B = this.s.blister; if (B.giacenza == null) throw new Error('Prima imposta i blister in Materiale da ordinare.');
+    const pb = B.giacenza; B.giacenza = pb + n;
+    this._mov('BLISTER', 'BLISTER', 'Blister', n, null, null, 'Recuperati dal distributore', `Blister ${pb} → ${B.giacenza}`);
+    this._tocca();
+    return B.giacenza;
+  }
+
   /** Arrivato l'ordine dei blister dal fornitore. */
   arrivoBlister(n) {
     n = Math.round(Number(n)); if (!(n > 0)) throw new Error('Scrivi quanti ne sono arrivati.');

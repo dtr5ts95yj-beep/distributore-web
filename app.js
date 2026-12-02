@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '9.0';
+const VERSIONE = '9.2';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -300,11 +300,11 @@ function aspetto() {
     ${!('Notification' in window) ? '<b class="tenue">Su questo dispositivo non c\'è: apri l\'app dall\'icona sulla schermata Home.</b>' : Notification.permission === 'granted' ? '<b style="color:var(--verde)">Attivo</b>' : Notification.permission === 'denied' ? '<b style="color:var(--arancio)">Permesso negato: riattivalo in Impostazioni iPhone → Notifiche → Distributore</b>' : '<button type="button" class="btn secondario" data-a="attiva-numerino">Attiva il numerino</button>'}</div>`;
 }
 
-// numerino rosso sull'icona: giorni senza ZIP + righe da abbinare + ammanchi da guardare
+// numerino rosso sull'icona: giorni senza ZIP + righe da abbinare + ammanchi da guardare + materiale da ordinare
 function aggiornaNumerino() {
   try {
     if (!g || !('setAppBadge' in navigator)) return;
-    const n = g.prelieviGiro().mancanti.length + g.s.sospese.length + g.s.esiti_controlli.filter((e) => !e.visto && e.ammanchi.length).length;
+    const n = g.prelieviGiro().mancanti.length + g.s.sospese.length + g.s.esiti_controlli.filter((e) => !e.visto && e.ammanchi.length).length + g.daOrdinare().length;
     if (n) navigator.setAppBadge(n).catch(() => {}); else navigator.clearAppBadge?.().catch(() => {});
   } catch { /* niente */ }
 }
@@ -481,9 +481,11 @@ function tabellaControllo(righe, chiuso) {
 }
 
 function testoCtrl() {
-  const r = Object.values(ui.controllo.righe), t = r.reduce((a, b) => a + b, 0);
-  return r.length ? `Salva il controllo · ${r.length} ${r.length === 1 ? 'articolo' : 'articoli'}, ${t} pezzi` : 'Premi + su quelli che mancano';
+  const r = Object.values(ui.controllo.righe), t = r.reduce((a, b) => a + b, 0), bl = ui.controllo.blister || 0;
+  const pezzi = r.length ? `${r.length} ${r.length === 1 ? 'articolo' : 'articoli'}, ${t} pezzi` : '';
+  return r.length || bl ? `Salva · ${[pezzi, bl ? `${bl} blister` : ''].filter(Boolean).join(' · ')}` : 'Premi + su quelli che mancano';
 }
+const ctrlPieno = () => Object.keys(ui.controllo.righe).length > 0 || (ui.controllo.blister || 0) > 0;
 
 function controllo() {
   const c = ui.controllo;
@@ -527,12 +529,17 @@ function controllo() {
   <button type="button" class="btn modo-barcode" data-a="ctrl-barcode">${ico.barcode} Barcode <small>leggi in fila</small></button>
   <div class="cerca-riga"><div class="campo" style="flex:1"><input id="ctrl-cerca" type="search" placeholder="Cerca codice o descrizione…" autocomplete="off" aria-label="Cerca articolo"></div>
     <button type="button" class="scan" data-a="scan" data-dove="controllo" aria-label="Cerca con il barcode">${ico.barcode}</button></div>
+  ${g.s.blister && g.s.blister.giacenza != null ? `<div class="ctrl-riga ctrl-blister ${c.blister ? 'segnato' : ''}">
+      <span class="corpo"><b>Blister recuperati</b><small class="tenue">tornano nel tuo contenitore · ora ${num(g.s.blister.giacenza)}</small></span>
+      <button type="button" class="pm" data-a="ctrl-bl" data-d="-1" aria-label="Meno blister" ${c.blister ? '' : 'disabled'}>−</button>
+      <input id="ctrl-bl-n" class="ctrl-bl-n" type="number" inputmode="numeric" min="0" value="${c.blister || 0}" aria-label="Blister recuperati">
+      <button type="button" class="pm piu" data-a="ctrl-bl" data-d="1" aria-label="Più blister">+</button></div>` : ''}
   <div class="lista" id="ctrl-lista">${codici.map((k) => { const q = c.righe[k] || 0; return `<div class="ctrl-riga ${q ? 'segnato' : ''}" data-cerca="${esc(chiave(k + ' ' + g.prodotto(k).descrizione))}" data-codice="${esc(k)}">
       <span class="corpo"><b>${esc(k)}</b><small class="tenue taglia">${esc(g.prodotto(k).descrizione)}</small><small class="tenue">nel distributore ${num(g.prodotto(k).quantita)}</small></span>
       <button type="button" class="pm" data-a="ctrl-meno" data-codice="${esc(k)}" aria-label="Meno ${esc(k)}" ${q ? '' : 'disabled'}>−</button>
       <b class="ctrl-q" aria-live="polite">${q}</b>
       <button type="button" class="pm piu" data-a="ctrl-piu" data-codice="${esc(k)}" aria-label="Più ${esc(k)}">+</button></div>`; }).join('')}</div>
-  <div class="ctrl-barra"><button type="button" class="btn" data-a="ctrl-salva" ${righe.length ? '' : 'disabled'}>${testoCtrl()}</button></div>
+  <div class="ctrl-barra"><button type="button" class="btn" data-a="ctrl-salva" ${ctrlPieno() ? '' : 'disabled'}>${testoCtrl()}</button></div>
   </div>`;
 }
 
@@ -619,6 +626,11 @@ function oggi() {
     <h1>${saluto}, Andrea</h1>
     <p class="frase ${manc.length ? 'rossa' : ''}">${frase}</p>
   </header>
+  ${(() => { const o = g.daOrdinare(); return o.length ? `<button type="button" class="ordina-oggi" data-a="apri-app" data-pagina="negozio">
+    <span class="oo-testa"><svg class="ico" viewBox="0 0 24 24">${L.negozio}</svg><b>Da ordinare al fornitore</b><span class="oo-n">${o.length}</span></span>
+    ${o.slice(0, 5).map((x) => `<span class="oo-riga"><b>${esc(x.codice)}</b><span class="taglia">${esc(x.blister ? '' : x.descrizione || '')}</span><span class="oo-q">${num(x.negozio)} <small>/ ${num(x.soglia)}</small></span></span>`).join('')}
+    ${o.length > 5 ? `<span class="oo-riga"><span>e altri ${o.length - 5}…</span></span>` : ''}
+    <span class="oo-vai">Apri Materiale da ordinare ›</span></button>` : ''; })()}
   <section class="vetrina">
     <div class="vetrina-luce"></div>
     ${distributoreGrande(liv.pct, manc.length, pezziBozza)}
@@ -633,7 +645,6 @@ function oggi() {
   ${sosp ? `<button type="button" class="drive attenzione" data-a="apri-drive"><span class="icona" style="background:#8a5a2a">!</span><span style="flex-grow:1;display:flex;flex-direction:column"><b>${sosp} ${sosp === 1 ? 'riga' : 'righe'} da abbinare</b><small class="tenue">Scegli il codice AS400</small></span>${ico.freccia}</button>` : ''}
   ${esitiNonVisti()}
   ${strisciaZip()}
-  ${(() => { const o = g.daOrdinare(); return o.length ? `<button type="button" class="drive ordina-oggi" data-a="apri-app" data-pagina="negozio"><span class="icona" style="background:#30b0c7"><svg class="ico" viewBox="0 0 24 24" style="stroke:#fff">${L.negozio}</svg></span><span class="corpo" style="flex-grow:1;display:flex;flex-direction:column;min-width:0"><b>Da ordinare al fornitore</b><small class="tenue taglia">${o.slice(0, 3).map((x) => `${esc(x.codice)} ${num(x.negozio)}/${num(x.soglia)}`).join(' · ')}</small></span>${ico.freccia}</button>` : ''; })()}
   ${(() => { const su = g.aRischio(); return su.length ? `<button type="button" class="drive consigli-oggi" data-a="apri-app" data-pagina="tendenze"><span class="icona" style="background:#ff9f0a"><svg class="ico" viewBox="0 0 24 24" style="stroke:#fff">${L.trend}</svg></span><span class="corpo" style="flex-grow:1;display:flex;flex-direction:column;min-width:0"><b>${su.length} ${su.length === 1 ? 'articolo rischia' : 'articoli rischiano'} di restare senza</b><small class="tenue taglia">${su.slice(0, 3).map((r) => `${esc(r.codice)} +${r.extra}`).join(' · ')} · porta giù di più</small></span>${ico.freccia}</button>` : ''; })()}
   <div class="mini3">
     <button type="button" class="mini" data-a="rif-passo" data-v=""><span class="mi" style="background:#ff9f0a"><svg viewBox="0 0 24 24">${L.prelievi}</svg></span><small>Prelevati</small><b>${num(giro.totale)}</b><em>dal ${gg(giro.inizio)}</em></button>
@@ -1510,7 +1521,7 @@ function ctrlCambia(k, d) {
   if (q) r[k] = q; else delete r[k];
   const riga = document.querySelector(`.ctrl-riga[data-codice="${CSS.escape(k)}"]`);
   if (riga) { riga.querySelector('.ctrl-q').textContent = q; riga.classList.toggle('segnato', q > 0); riga.querySelector('[data-a="ctrl-meno"]').disabled = !q; }
-  const b = document.querySelector('[data-a="ctrl-salva"]'); if (b) { b.textContent = testoCtrl(); b.disabled = !Object.keys(r).length; }
+  const b = document.querySelector('[data-a="ctrl-salva"]'); if (b) { b.textContent = testoCtrl(); b.disabled = !ctrlPieno(); }
   // la riga che stai toccando resta ferma sotto il dito
   const dopo = riga?.getBoundingClientRect().top;
   if (prima != null && dopo != null && Math.abs(dopo - prima) > 1) window.scrollBy(0, dopo - prima);
@@ -1700,10 +1711,14 @@ const azioni = {
   'ctrl-piu': (el) => ctrlCambia(el.dataset.codice, 1),
   'ctrl-meno': (el) => ctrlCambia(el.dataset.codice, -1),
   'ctrl-salva': () => {
-    const c = ui.controllo;
-    cambia(() => g.salvaControllo(c.data, c.righe), (r) => `Salvato: +${r.aggiunti} nel rifornimento${r.esiti.length ? ', già confrontato con lo ZIP' : ''}.`)
-      .then((r) => { if (r) { ui.controllo = { data: c.data, righe: {} }; ui.verTab = 'attesa'; } disegna(); window.scrollTo(0, 0); });
+    const c = ui.controllo, bl = c.blister || 0, conPezzi = Object.keys(c.righe).length > 0;
+    cambia(() => { const r = conPezzi ? g.salvaControllo(c.data, c.righe) : null; const n = bl ? g.recuperaBlister(bl) : null; return { r, n }; },
+      ({ r, n }) => [r ? `Salvato: +${r.aggiunti} nel rifornimento${r.esiti.length ? ', già confrontato con lo ZIP' : ''}` : '', n != null ? `blister: ora ${num(n)}` : ''].filter(Boolean).join(' · ') + '.')
+      .then((x) => { if (x) { ui.controllo = { data: c.data, righe: {} }; if (x.r) ui.verTab = 'attesa'; } disegna(); window.scrollTo(0, 0); });
   },
+  'ctrl-bl': (el) => { const c = ui.controllo; c.blister = Math.max(0, (c.blister || 0) + Number(el.dataset.d)); const i = document.getElementById('ctrl-bl-n'); if (i) i.value = c.blister;
+    const riga = document.querySelector('.ctrl-blister'); if (riga) { riga.classList.toggle('segnato', c.blister > 0); riga.querySelector('[data-d="-1"]').disabled = !c.blister; }
+    const b = document.querySelector('[data-a="ctrl-salva"]'); if (b) { b.textContent = testoCtrl(); b.disabled = !ctrlPieno(); } },
   'ctrl-modifica': (el) => { const d = el.dataset.data; ui.controllo = { data: d, righe: Object.fromEntries(g.s.controlli.filter((x) => x.data === d && x.stato === 'attesa').map((x) => [x.codice, x.mancanti])) }; ui.verTab = 'conta'; disegna(); window.scrollTo(0, 0); },
   'ctrl-elimina': (el) => { if (confirm(`Elimino il controllo del ${isoIta(el.dataset.data)}?`)) cambia(() => g.eliminaControllo(el.dataset.data), 'Controllo eliminato.'); },
   'vedi-riordino': () => { ui.scheda = 'articoli'; ui.filtro = 'riordino'; ui.pagina = ''; disegna(); window.scrollTo(0, 0); },
@@ -1806,6 +1821,12 @@ document.addEventListener('change', (e) => {
   if (altro) { altro.hidden = v !== '__altro'; document.getElementById('mt-c').required = v === '__altro'; }
 });
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'ctrl-bl-n') {
+    const c = ui.controllo; c.blister = Math.max(0, Math.round(Number(e.target.value)) || 0);
+    const riga = document.querySelector('.ctrl-blister'); if (riga) { riga.classList.toggle('segnato', c.blister > 0); riga.querySelector('[data-d="-1"]').disabled = !c.blister; }
+    const b = document.querySelector('[data-a="ctrl-salva"]'); if (b) { b.textContent = testoCtrl(); b.disabled = !ctrlPieno(); }
+    return;
+  }
   if (e.target.id === 'mt-c') {   // codice del distributore: la descrizione la metto io
     const p = g.prodotto(e.target.value.trim().toUpperCase()), d = document.getElementById('mt-d');
     if (d && p) { d.value = p.descrizione || ''; d.dataset.auto = '1'; } else if (d && d.dataset.auto) { d.value = ''; delete d.dataset.auto; }
