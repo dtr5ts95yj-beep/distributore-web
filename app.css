@@ -647,3 +647,22 @@ html:not([data-colori]) .sg-c.verde { background: #dcf5e3; } html:not([data-colo
 .fab-scan { flex-shrink: 0; width: 56px; height: 56px; border-radius: 28px; border: 0; background: #111; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.3); cursor: pointer; }
 .fab-scan svg { width: 28px; height: 28px; }
 html[data-colori] .fab-scan { background: #fff; color: #111; }
+/* Verifica compatta: ricerca in cima, fissa, più spazio per la lista */
+.ctrl-testa { position: sticky; top: 0; z-index: 5; margin: 0 -18px; padding: calc(var(--alto) + 8px) 18px 8px; background: var(--fondo); display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 12px -10px rgba(0,0,0,.35); }
+.ctrl-cerca-riga { display: flex; gap: 8px; }
+.ctrl-cerca-riga .cerca { flex: 1; min-width: 0; height: 46px; }
+.ctrl-cerca-riga .cerca input { font-size: 16px; color: var(--testo); }
+.ctrl-fila { flex-shrink: 0; height: 46px; padding: 0 12px; border-radius: 14px; border: 0; background: linear-gradient(135deg, var(--a1), var(--a2)); color: #fff; display: flex; align-items: center; gap: 6px; font: inherit; font-weight: 700; font-size: 13px; }
+.ctrl-fila svg { width: 22px; height: 22px; }
+.ctrl-giorno { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--tenue); font-weight: 600; }
+.ctrl-giorno input { font: inherit; font-size: 14px; color: var(--testo); background: var(--scheda); border: 0; border-radius: 10px; padding: 6px 10px; min-height: 34px; }
+#ctrl-lista .ctrl-riga, .ctrl-blister { padding: 7px 10px; gap: 8px; }
+#ctrl-lista .ctrl-riga .corpo b { font-size: 15px; }
+#ctrl-lista .ctrl-riga .corpo small.taglia { font-size: 12px; }
+.ctrl-ne { font-weight: 500; font-size: 11px; }
+#ctrl-lista .ctrl-riga .pm, .ctrl-blister .pm { width: 42px; height: 42px; font-size: 22px; }
+.ctrl-blister { margin: 4px 0; }
+.ctrl-blister .corpo b { font-size: 15px; }
+.ctrl-barra { margin: 0 -18px; padding: 8px 18px; background: var(--fondo); box-shadow: 0 -6px 12px -10px rgba(0,0,0,.35); }
+.ctrl-barra { bottom: calc(56px + var(--basso)); padding-bottom: 20px; }
+@media (min-width: 900px) { .ctrl-barra { bottom: 0; padding-bottom: 12px; } }

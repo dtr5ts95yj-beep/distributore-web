@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '9.5';
+const VERSIONE = '9.6';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -522,20 +522,18 @@ function controllo() {
   <div class="lista">${reg.map((r) => `<button type="button" class="voce" data-a="articolo" data-codice="${esc(r.codice)}"><span class="corpo"><b>${esc(r.codice)}</b><small class="tenue taglia">${esc(g.prodotto(r.codice)?.descrizione || '')}</small><small class="tenue">${GIORNI[new Date(r.data + 'T12:00').getDay()]} ${isoIta(r.data)} · segnati ${r.mancanti}, nello ZIP ${r.prelevati ?? r.mancanti - r.ammanco}</small></span><b style="color:var(--arancio);font-size:18px">−${r.ammanco}</b></button>`).join('') || '<div class="voce"><small class="tenue">Nessun pezzo perso finora.</small></div>'}</div>`;
   }
   return `${testa}
-  <div class="tenue">Segna i pezzi che mancano: vanno subito nel rifornimento.</div>
-  <div class="carta">
-    <div class="campo"><label for="ctrl-data">Giorno del controllo</label><input id="ctrl-data" type="date" value="${c.data}" data-a-cambio="ctrl-data"></div>
+  <div class="ctrl-testa">
+    <div class="ctrl-cerca-riga"><label class="cerca">${ico.cerca}<input id="ctrl-cerca" type="search" placeholder="Codice o descrizione" autocomplete="off" aria-label="Cerca articolo"></label>
+      <button type="button" class="ctrl-fila" data-a="ctrl-barcode" aria-label="Barcode, leggi in fila">${ico.barcode}<span>In fila</span></button></div>
+    <label class="ctrl-giorno">Giorno del controllo <input id="ctrl-data" type="date" value="${c.data}" data-a-cambio="ctrl-data"></label>
   </div>
-  <button type="button" class="btn modo-barcode" data-a="ctrl-barcode">${ico.barcode} Barcode <small>leggi in fila</small></button>
-  <div class="cerca-riga"><div class="campo" style="flex:1"><input id="ctrl-cerca" type="search" placeholder="Cerca codice o descrizione…" autocomplete="off" aria-label="Cerca articolo"></div>
-    <button type="button" class="scan" data-a="scan" data-dove="controllo" aria-label="Cerca con il barcode">${ico.barcode}</button></div>
   ${g.s.blister && g.s.blister.giacenza != null ? `<div class="ctrl-riga ctrl-blister ${c.blister ? 'segnato' : ''}">
-      <span class="corpo"><b>Blister recuperati</b><small class="tenue">tornano nel tuo contenitore · ora ${num(g.s.blister.giacenza)}</small></span>
+      <span class="corpo"><b>Blister recuperati</b><small class="tenue">ora ${num(g.s.blister.giacenza)} nel contenitore</small></span>
       <button type="button" class="pm" data-a="ctrl-bl" data-d="-1" aria-label="Meno blister" ${c.blister ? '' : 'disabled'}>−</button>
       <input id="ctrl-bl-n" class="ctrl-bl-n" type="number" inputmode="numeric" min="0" value="${c.blister || 0}" aria-label="Blister recuperati">
       <button type="button" class="pm piu" data-a="ctrl-bl" data-d="1" aria-label="Più blister">+</button></div>` : ''}
   <div class="lista" id="ctrl-lista">${codici.map((k) => { const q = c.righe[k] || 0; return `<div class="ctrl-riga ${q ? 'segnato' : ''}" data-cerca="${esc(chiave(k + ' ' + g.prodotto(k).descrizione))}" data-codice="${esc(k)}">
-      <span class="corpo"><b>${esc(k)}</b><small class="tenue taglia">${esc(g.prodotto(k).descrizione)}</small><small class="tenue">nel distributore ${num(g.prodotto(k).quantita)}</small></span>
+      <span class="corpo"><b>${esc(k)} <small class="tenue ctrl-ne">· ${num(g.prodotto(k).quantita)} nel distr.</small></b><small class="tenue taglia">${esc(g.prodotto(k).descrizione)}</small></span>
       <button type="button" class="pm" data-a="ctrl-meno" data-codice="${esc(k)}" aria-label="Meno ${esc(k)}" ${q ? '' : 'disabled'}>−</button>
       <b class="ctrl-q" aria-live="polite">${q}</b>
       <button type="button" class="pm piu" data-a="ctrl-piu" data-codice="${esc(k)}" aria-label="Più ${esc(k)}">+</button></div>`; }).join('')}</div>
@@ -1843,6 +1841,12 @@ document.addEventListener('change', (e) => {
   const v = e.target.value, p = g.prodotto(v), altro = document.getElementById('mt-altro');
   document.getElementById('mt-vista').textContent = p ? `${p.descrizione} · scende da solo con i rifornimenti` : '';
   if (altro) { altro.hidden = v !== '__altro'; document.getElementById('mt-c').required = v === '__altro'; }
+});
+document.addEventListener('focusin', (e) => {
+  if (e.target.id !== 'ctrl-cerca') return;
+  const t = document.querySelector('.ctrl-testa'); if (!t) return;
+  const y = t.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(t).top) || 0);
+  if (window.scrollY < y) window.scrollTo(0, y);
 });
 document.addEventListener('input', (e) => {
   if (e.target.id === 'ctrl-bl-n') {
