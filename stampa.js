@@ -20,13 +20,14 @@ export async function pdfRifornimento(righe, info) {
   const pagine = [];
   let pag, y;
 
+  let titolo = 'RIFORNIMENTO DISTRIBUTORE', sotto = info;
   const nuovaPagina = (prima) => {
     pag = doc.addPage([L, H]); pagine.push(pag);
     y = H - M;
     if (prima) {
-      pag.drawText('RIFORNIMENTO DISTRIBUTORE', { x: M, y: y - 18, size: 18, font: grassetto, color: nero });
+      pag.drawText(titolo, { x: M, y: y - 18, size: 18, font: grassetto, color: nero });
       y -= 34;
-      pag.drawText(pulisci(info), { x: M, y: y - 10, size: 9.5, font, color: grigio });
+      pag.drawText(pulisci(sotto), { x: M, y: y - 10, size: 9.5, font, color: grigio });
       y -= 24;
     }
     pag.drawRectangle({ x: M, y: y - TESTA, width: L - 2 * M, height: TESTA, color: chiaro });
@@ -37,8 +38,13 @@ export async function pdfRifornimento(righe, info) {
     y -= TESTA;
   };
 
+  // gli articoli del magazzino interno del negozio vanno su un foglio a parte
+  const interni = righe.filter((r) => r.interno), normali = righe.filter((r) => !r.interno);
+  const conta = (l) => `${l.length} ${l.length === 1 ? 'articolo' : 'articoli'}   ·   ${l.reduce((t, r) => t + r.quantita, 0)} pezzi`;
+  if (interni.length) sotto = `${pulisci(info).split('   ·   ').filter((t) => !/articol|pezzi/.test(t)).join('   ·   ')}   ·   ${conta(normali)}`;
+  const tabella = (lista) => {
   nuovaPagina(true);
-  for (const r of righe) {
+  for (const r of lista) {
     if (y - ALTO < M + 20) nuovaPagina(false);
     const top = y, base = y - ALTO;
     pag.drawRectangle({ x: M, y: base, width: L - 2 * M, height: ALTO, borderColor: grigio, borderWidth: 0.6 });
@@ -63,6 +69,13 @@ export async function pdfRifornimento(righe, info) {
     pag.drawText(q, { x: M + 400 + (46 - grassetto.widthOfTextAtSize(q, 16)) / 2, y: base + 13, size: 16, font: grassetto, color: nero });
     disegnaBarre(q, M + 446, 85);
     y = base;
+  }
+  };
+  if (normali.length || !interni.length) tabella(normali);
+  if (interni.length) {
+    titolo = 'DA MAGAZZINO INTERNO';
+    sotto = `Prendi dal magazzino del negozio   ·   ${conta(interni)}`;
+    tabella(interni);
   }
   pagine.forEach((p, i) => {
     const t = `Pagina ${i + 1} di ${pagine.length}`;

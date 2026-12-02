@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '8.9';
+const VERSIONE = '9.0';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -853,7 +853,17 @@ function negozio() {
         ${m.sotto ? '<div style="color:var(--arancio);font-weight:700">Da ordinare al fornitore</div>' : ''}
         <form class="affianca form-mat-muovi" data-codice="${esc(m.codice)}"><input name="n" type="number" inputmode="numeric" min="1" placeholder="Quanti" aria-label="Quanti ${esc(m.codice)}" style="flex:1;min-width:0"><button type="submit" name="verso" value="-" class="btn vuoto piccolo">− Usati</button><button type="submit" name="verso" value="+" class="btn piccolo">+ Arrivati</button></form>
         <button type="button" class="link" data-a="mat-mod" data-codice="${esc(m.codice)}">Modifica</button></div>`).join('')}
-    ${ui.matNuovo ? `<form id="form-mat-nuovo" class="carta"><b>Nuovo codice</b>${campi()}
+    ${ui.matNuovo ? `<form id="form-mat-nuovo" class="carta"><b>Aggiungi articolo</b>
+        <div class="campo"><label for="mt-sel">Articolo</label><select id="mt-sel" name="scelta" required>
+          <option value="">Scegli l'articolo…</option>
+          ${Object.values(g.s.prodotti).filter((p) => p.negozio == null).sort((a, b) => a.codice.localeCompare(b.codice)).map((p) => `<option value="${esc(p.codice)}">${esc(p.codice)} – ${esc(p.descrizione)}</option>`).join('')}
+          <option value="__altro">Altro codice, non del distributore…</option></select></div>
+        <div id="mt-vista" class="tenue" style="font-weight:600"></div>
+        <div id="mt-altro" hidden>
+          <div class="campo"><label for="mt-c">Codice</label><input id="mt-c" name="codice" type="text" autocapitalize="characters" autocomplete="off"></div>
+          <div class="campo"><label for="mt-d">Descrizione</label><input id="mt-d" name="descrizione" type="text"></div></div>
+        <div class="griglia2"><div class="campo"><label for="mt-g">In negozio</label><input id="mt-g" name="giacenza" type="number" inputmode="numeric" required></div>
+          <div class="campo"><label for="mt-s">Ordina sotto</label><input id="mt-s" name="soglia" type="number" inputmode="numeric"></div></div>
         <div class="affianca"><button type="button" class="btn vuoto" data-a="mat-nuovo">Annulla</button><button type="submit" class="btn">Aggiungi</button></div></form>` : ''}
     ${ui.matNuovo ? '' : `<button type="button" class="btn" data-a="mat-nuovo" style="margin-top:14px">+ Aggiungi codice</button>`}`; })()}`;
 }
@@ -1484,7 +1494,7 @@ async function importaFileZip(files) {
 
 async function filePdfRifornimento(etichetta = 'stampato') {
   const righe = ordinaRif(g.s.bozza.filter((b) => b.quantita > 0))
-    .map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione }));
+    .map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione, interno: g.prodotto(b.codice)?.negozio != null }));
   const pezzi = righe.reduce((s, r) => s + r.quantita, 0);
   const per = periodoBozza();
   const ora = new Date();
@@ -1652,7 +1662,7 @@ const azioni = {
   'azzera': async () => { if (!confirm('Azzero distributore e magazzino di TUTTI gli articoli?')) return; if (!confirm('Sicuro? Prima faccio un backup.')) return; await backupLocale('prima di azzerare le giacenze'); cambia(() => g.azzeraGiacenze(), 'Giacenze azzerate.'); },
   'annulla-zip': async (el) => { if (!confirm(`Annullo ${el.dataset.nome}? I pezzi tornano nel distributore.`)) return; await backupLocale(`prima di annullare ${el.dataset.nome}`); cambia(() => g.annullaZip(el.dataset.nome), (r) => `ZIP annullato: ${r.pezzi} pezzi rimessi.`); },
 
-  'ripdf': async (el) => { const r = g.s.rifornimenti.find((x) => (x.id || x.data_ora) === el.dataset.chiave || x.data_ora === el.dataset.chiave); if (!r || !r.righe) { avviso('PDF non disponibile per questo rifornimento.', true); return; } const righe = r.righe.filter((b) => b.quantita > 0).sort((a, b) => a.codice.localeCompare(b.codice)).map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione })); const byte = await pdfRifornimento(righe, `Rifornimento del ${isoIta(r.data_ora.slice(0, 10))} ${r.data_ora.slice(11, 16)}   ·   ${r.articoli} articoli   ·   ${r.pezzi} pezzi   ·   copia`); condividi(new File([byte], nomeFile(r.data_ora.slice(0, 10)), { type: 'application/pdf' }), 'Rifornimento distributore'); },
+  'ripdf': async (el) => { const r = g.s.rifornimenti.find((x) => (x.id || x.data_ora) === el.dataset.chiave || x.data_ora === el.dataset.chiave); if (!r || !r.righe) { avviso('PDF non disponibile per questo rifornimento.', true); return; } const righe = r.righe.filter((b) => b.quantita > 0).sort((a, b) => a.codice.localeCompare(b.codice)).map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione, interno: g.prodotto(b.codice)?.negozio != null })); const byte = await pdfRifornimento(righe, `Rifornimento del ${isoIta(r.data_ora.slice(0, 10))} ${r.data_ora.slice(11, 16)}   ·   ${r.articoli} articoli   ·   ${r.pezzi} pezzi   ·   copia`); condividi(new File([byte], nomeFile(r.data_ora.slice(0, 10)), { type: 'application/pdf' }), 'Rifornimento distributore'); },
   'riabilita': (el) => cambia(() => g.riabilitaDescrizione(el.dataset.chiave), 'Descrizione riabilitata.'),
   'backup-ora': async () => { await backupLocale('copia a mano'); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia fatta.'); disegna(); },
   'ripristina-locale': async (el) => { if (!confirm('Ripristino questa copia? Prima salvo quella attuale.')) return; const dati = await archivio.leggi(el.dataset.chiave); if (!dati) { avviso('Copia non trovata.', true); return; } await backupLocale('prima del ripristino'); g = new Gestionale(dati); g.s.aggiornato = new Date().toISOString(); await archivio.scrivi('stato', g.s); if (drive.collegato && drive.token()) { segnaDaSalvare(true); await mandaSuDrive(true); } else await salva(); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia ripristinata.'); disegna(); },
@@ -1789,6 +1799,12 @@ document.addEventListener('click', (e) => {
   if (el && azioni[el.dataset.a]) { e.preventDefault(); azioni[el.dataset.a](el); }
 });
 $('#velo').addEventListener('click', chiudiFoglio);
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'mt-sel') return;
+  const v = e.target.value, p = g.prodotto(v), altro = document.getElementById('mt-altro');
+  document.getElementById('mt-vista').textContent = p ? `${p.descrizione} · scende da solo con i rifornimenti` : '';
+  if (altro) { altro.hidden = v !== '__altro'; document.getElementById('mt-c').required = v === '__altro'; }
+});
 document.addEventListener('input', (e) => {
   if (e.target.id === 'mt-c') {   // codice del distributore: la descrizione la metto io
     const p = g.prodotto(e.target.value.trim().toUpperCase()), d = document.getElementById('mt-d');
@@ -1875,7 +1891,9 @@ document.addEventListener('submit', (e) => {
     return;
   }
   if (f.id === 'form-mat-nuovo') {
-    const d = Object.fromEntries(new FormData(f)), k = String(d.codice || '').trim().toUpperCase();
+    const d = Object.fromEntries(new FormData(f)), altro = d.scelta === '__altro';
+    if (altro && !String(d.codice || '').trim()) { avviso('Scrivi il codice.', true); return; }
+    const k = altro ? String(d.codice).trim().toUpperCase() : d.scelta;
     const delDistributore = !!g.prodotto(k);
     if (delDistributore && g.prodotto(k).negozio != null) { avviso(`${k} c'è già nella lista.`, true); return; }
     cambia(() => (delDistributore ? (g.impostaNegozio(k, d.giacenza === '' ? 0 : d.giacenza, d.soglia), { codice: k }) : g.aggiungiMateriale(d)),
