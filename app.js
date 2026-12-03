@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '9.6';
+const VERSIONE = '9.8';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -807,11 +807,25 @@ function calendario() {
   <small class="tenue">Tocca un giorno per la distinta.</small>`;
 }
 
+function inventarioMagazzino() {
+  const conti = ui.invMag, n = Object.keys(conti).length;
+  const el = Object.values(g.s.prodotti).sort((a, b) => ((b.magazzino || 0) > 0) - ((a.magazzino || 0) > 0) || a.codice.localeCompare(b.codice));
+  return `<h1>Inventario magazzino</h1>
+  <div class="tenue">Conta solo lo scaffale del cliente. Scrivi i pezzi solo di quelli diversi: il distributore non lo tocco.</div>
+  <div class="ctrl-testa"><div class="ctrl-cerca-riga"><label class="cerca">${ico.cerca}<input id="invm-cerca" type="search" placeholder="Codice o descrizione" autocomplete="off" aria-label="Cerca articolo"></label>
+    <button type="button" class="ctrl-fila" data-a="scan" data-dove="inventario" aria-label="Trova con il barcode">${ico.barcode}<span>Barcode</span></button></div></div>
+  <div class="lista" id="invm-lista">${el.map((p) => `<div class="inv" data-codice="${esc(p.codice)}" data-mag="1" data-cerca="${esc(chiave(p.codice + ' ' + p.descrizione))}"><span class="corpo"><b>${esc(p.codice)}</b><small class="tenue taglia">${esc(p.descrizione)}</small><small class="tenue">in magazzino ${num(p.magazzino || 0)}</small></span>
+    <label class="inv-c"><span>Contati</span><input type="number" inputmode="numeric" min="0" placeholder="${p.magazzino || 0}" value="${esc(conti[p.codice] ?? '')}" id="invm-${esc(p.codice)}" data-invm="${esc(p.codice)}" aria-label="Pezzi in magazzino di ${esc(p.codice)}"></label></div>`).join('')}</div>
+  <div class="ctrl-barra"><button type="button" class="btn vuoto" data-a="invm-esci" style="flex:0 0 auto;width:auto;padding:0 18px">Annulla</button><button type="button" class="btn" data-a="invm-applica" ${n ? '' : 'disabled'}>Applica${n ? ` (${n} ${n === 1 ? 'articolo' : 'articoli'})` : ''}</button></div>`;
+}
+
 function magazzino() {
+  if (ui.invMag) return inventarioMagazzino();
   const art = Object.values(g.s.prodotti).filter((p) => p.magazzino > 0).sort((a, b) => b.magazzino - a.magazzino || a.codice.localeCompare(b.codice));
   const tot = art.reduce((t, p) => t + p.magazzino, 0);
   return `<h1>Magazzino</h1>
   <div class="tenue">Articoli con pezzi sullo scaffale.</div>
+  <button type="button" class="btn secondario" data-a="invm-apri">${ico.barcode} Inventario del magazzino</button>
   <div class="numeri"><div><span>Articoli</span><strong>${num(art.length)}</strong></div><div><span>Pezzi sullo scaffale</span><strong style="color:var(--viola)">${num(tot)}</strong></div></div>
   <div class="lista">${art.map((p) => `<button type="button" class="voce" data-a="articolo" data-codice="${esc(p.codice)}"><span class="corpo"><b>${esc(p.codice)}</b><small class="tenue taglia">${esc(p.descrizione)}</small><small class="tenue">nel distributore ${num(p.quantita)}${p.carico_completo != null ? ` / ${num(p.carico_completo)}` : ''}</small></span><span class="mag-n"><b>${num(p.magazzino)}</b><small>in magazzino</small></span></button>`).join('') || '<div class="voce"><small class="tenue">Nessun articolo in magazzino.</small></div>'}</div>`;
 }
@@ -875,7 +889,15 @@ function negozio() {
         <div class="griglia2"><div class="campo"><label for="mt-g">In negozio</label><input id="mt-g" name="giacenza" type="number" inputmode="numeric" required></div>
           <div class="campo"><label for="mt-s">Ordina sotto</label><input id="mt-s" name="soglia" type="number" inputmode="numeric"></div></div>
         <div class="affianca"><button type="button" class="btn vuoto" data-a="mat-nuovo">Annulla</button><button type="submit" class="btn">Aggiungi</button></div></form>` : ''}
-    ${ui.matNuovo ? '' : `<button type="button" class="btn" data-a="mat-nuovo" style="margin-top:14px">+ Aggiungi codice</button>`}`; })()}`;
+    ${ui.matNuovo ? '' : `<button type="button" class="btn" data-a="mat-nuovo" style="margin-top:14px">+ Aggiungi codice</button>`}
+    <h2>Bussolotti</h2>
+    ${(() => { const B = g.s.bussolotti || {}, bu = g.bussolottiDovuti();
+      return `<form id="form-busso" class="carta">
+      <small class="tenue">Una volta al mese, nel primo rifornimento, il PDF ha un foglio "Scarico bussolotti" con codice e barcode per il DDT: un bussolotto per pezzo uscito il mese prima.</small>
+      <div class="griglia2"><div class="campo"><label for="bu-c">Codice bussolotti</label><input id="bu-c" name="codice" type="text" autocapitalize="characters" autocomplete="off" value="${esc(B.codice || '')}"></div>
+      <div class="campo"><label for="bu-d">Descrizione</label><input id="bu-d" name="descrizione" type="text" value="${esc(B.descrizione || 'BUSSOLOTTI')}"></div></div>
+      ${B.codice ? `<small class="tenue">${bu ? `Nel prossimo PDF: <b style="color:var(--testo)">${num(bu.quantita)} bussolotti</b> per ${meseTesto(bu.mese)}.` : 'Il mese scorso è già stato fatto.'}</small>` : ''}
+      <button type="submit" class="btn secondario">Salva</button></form>`; })()}`; })()}`;
 }
 
 // Schermata App: tutte le sezioni come icone, a tutto schermo
@@ -1502,6 +1524,7 @@ async function importaFileZip(files) {
   avviso(testo.join(' · '), testo.some((t) => /errore|non /i.test(t)));
 }
 
+const meseTesto = (m) => { const [a, n] = m.split('-'); return `${MESI[Number(n) - 1]} ${a}`; };
 async function filePdfRifornimento(etichetta = 'stampato') {
   const righe = ordinaRif(g.s.bozza.filter((b) => b.quantita > 0))
     .map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione, interno: g.prodotto(b.codice)?.negozio != null }));
@@ -1509,7 +1532,8 @@ async function filePdfRifornimento(etichetta = 'stampato') {
   const per = periodoBozza();
   const ora = new Date();
   const info = `${per ? per + '   ·   ' : ''}${righe.length} articoli   ·   ${pezzi} pezzi   ·   ${etichetta} il ${ora.toLocaleDateString('it-IT')} ${ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
-  const byte = await pdfRifornimento(righe, info);
+  const bu = g.bussolottiDovuti();
+  const byte = await pdfRifornimento(righe, info, bu ? { ...bu, periodo: `mese di ${meseTesto(bu.mese)}` } : null);
   return new File([byte], nomeFile(oggiIso()), { type: 'application/pdf' });
 }
 
@@ -1613,6 +1637,7 @@ function vaiAlPezzo(k, dove) {
   if (!riga) { avviso(`${k} non è in questa pagina.`, true); return; }
   riga.scrollIntoView({ behavior: 'smooth', block: 'center' });
   riga.classList.remove('lampo'); void riga.offsetWidth; riga.classList.add('lampo');
+  if (riga.dataset.mag) { const c = document.getElementById('invm-cerca'); if (c && c.value) { c.value = ''; c.dispatchEvent(new Event('input', { bubbles: true })); } riga.scrollIntoView({ block: 'center' }); const i = riga.querySelector('input'); if (i) i.focus({ preventScroll: true }); }
   avviso(`${k} · ${g.prodotto(k).descrizione}`);
 }
 
@@ -1690,12 +1715,17 @@ const azioni = {
   'giorno-zip': (el) => foglioGiorno(el.dataset.giorno),
   'elimina-articolo': async (el) => { if (!confirm(`Elimino ${el.dataset.codice}? Spariscono anche i suoi abbinamenti. Lo storico resta.`)) return; await backupLocale(`prima di eliminare ${el.dataset.codice}`); cambia(() => g.eliminaArticolo(el.dataset.codice), 'Articolo eliminato.').then(chiudiFoglio); },
   'pdf-inventario': async (el) => { el.disabled = true; try { const ora = new Date(); const b = await pdfInventario(g.elenco(), `${Object.keys(g.s.prodotti).length} articoli · giacenze al ${ora.toLocaleDateString('it-IT')} ${ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`); await condividi(new File([b], `Inventario_${isoIta(oggiIso()).replace(/\//g, '-')}.pdf`, { type: 'application/pdf' }), 'Inventario distributore'); } catch (e) { avviso('PDF non creato: ' + e.message, true); } el.disabled = false; },
+  'invm-apri': () => { ui.invMag = {}; disegna(); window.scrollTo(0, 0); },
+  'invm-esci': () => { if (Object.keys(ui.invMag || {}).length && !confirm('Esco senza applicare i conteggi?')) return; ui.invMag = null; disegna(); window.scrollTo(0, 0); },
+  'invm-applica': async () => { const c = ui.invMag, n = Object.keys(c).length; if (!n || !confirm(`Applico il magazzino contato di ${n} articoli?`)) return; await backupLocale('prima dell\'inventario magazzino');
+    const conti = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { magazzino: v }]));
+    cambia(() => g.applicaInventario(conti), (k) => `Magazzino aggiornato: ${k} correzioni.`).then(() => { ui.invMag = null; disegna(); window.scrollTo(0, 0); }); },
   'inv-applica': async () => { const n = Object.keys(ui.inventario).length; if (!confirm(`Applico i conteggi di ${n} articoli?`)) return; await backupLocale('prima dell\'inventario'); cambia(() => g.applicaInventarioTotale(ui.inventario), (k) => `Inventario applicato: ${k} correzioni.`).then(() => { ui.inventario = {}; disegna(); }); },
   'ricalcola-scorte': () => cambia(() => g.ricalcolaScorte(true), (n) => `Scorte minime ricalcolate: ${n} articoli aggiornati.`),
   'azzera': async () => { if (!confirm('Azzero distributore e magazzino di TUTTI gli articoli?')) return; if (!confirm('Sicuro? Prima faccio un backup.')) return; await backupLocale('prima di azzerare le giacenze'); cambia(() => g.azzeraGiacenze(), 'Giacenze azzerate.'); },
   'annulla-zip': async (el) => { if (!confirm(`Annullo ${el.dataset.nome}? I pezzi tornano nel distributore.`)) return; await backupLocale(`prima di annullare ${el.dataset.nome}`); cambia(() => g.annullaZip(el.dataset.nome), (r) => `ZIP annullato: ${r.pezzi} pezzi rimessi.`); },
 
-  'ripdf': async (el) => { const r = g.s.rifornimenti.find((x) => (x.id || x.data_ora) === el.dataset.chiave || x.data_ora === el.dataset.chiave); if (!r || !r.righe) { avviso('PDF non disponibile per questo rifornimento.', true); return; } const righe = r.righe.filter((b) => b.quantita > 0).sort((a, b) => a.codice.localeCompare(b.codice)).map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione, interno: g.prodotto(b.codice)?.negozio != null })); const byte = await pdfRifornimento(righe, `Rifornimento del ${isoIta(r.data_ora.slice(0, 10))} ${r.data_ora.slice(11, 16)}   ·   ${r.articoli} articoli   ·   ${r.pezzi} pezzi   ·   copia`); condividi(new File([byte], nomeFile(r.data_ora.slice(0, 10)), { type: 'application/pdf' }), 'Rifornimento distributore'); },
+  'ripdf': async (el) => { const r = g.s.rifornimenti.find((x) => (x.id || x.data_ora) === el.dataset.chiave || x.data_ora === el.dataset.chiave); if (!r || !r.righe) { avviso('PDF non disponibile per questo rifornimento.', true); return; } const righe = r.righe.filter((b) => b.quantita > 0).sort((a, b) => a.codice.localeCompare(b.codice)).map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione, interno: g.prodotto(b.codice)?.negozio != null })); const byte = await pdfRifornimento(righe, `Rifornimento del ${isoIta(r.data_ora.slice(0, 10))} ${r.data_ora.slice(11, 16)}   ·   ${r.articoli} articoli   ·   ${r.pezzi} pezzi   ·   copia`, r.bussolotti ? { ...r.bussolotti, periodo: `mese di ${meseTesto(r.bussolotti.mese)}` } : null); condividi(new File([byte], nomeFile(r.data_ora.slice(0, 10)), { type: 'application/pdf' }), 'Rifornimento distributore'); },
   'riabilita': (el) => cambia(() => g.riabilitaDescrizione(el.dataset.chiave), 'Descrizione riabilitata.'),
   'backup-ora': async () => { await backupLocale('copia a mano'); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia fatta.'); disegna(); },
   'ripristina-locale': async (el) => { if (!confirm('Ripristino questa copia? Prima salvo quella attuale.')) return; const dati = await archivio.leggi(el.dataset.chiave); if (!dati) { avviso('Copia non trovata.', true); return; } await backupLocale('prima del ripristino'); g = new Gestionale(dati); g.s.aggiornato = new Date().toISOString(); await archivio.scrivi('stato', g.s); if (drive.collegato && drive.token()) { segnaDaSalvare(true); await mandaSuDrive(true); } else await salva(); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia ripristinata.'); disegna(); },
@@ -1861,6 +1891,14 @@ document.addEventListener('input', (e) => {
     return;
   }
   if (e.target.id === 'ctrl-cerca') { filtraCtrl(e.target.value); return; }
+  if (e.target.id === 'invm-cerca') { const q = chiave(e.target.value); document.querySelectorAll('#invm-lista .inv').forEach((r) => { r.hidden = !trovaParole(r.dataset.cerca, q); }); return; }
+  if (e.target.dataset.invm) {
+    const c = e.target.dataset.invm, v = e.target.value;
+    if (v === '') delete ui.invMag[c]; else ui.invMag[c] = Math.max(0, Math.round(Number(v)) || 0);
+    const b = document.querySelector('[data-a="invm-applica"]');
+    if (b) { const n = Object.keys(ui.invMag).length; b.disabled = !n; b.textContent = `Applica${n ? ` (${n} ${n === 1 ? 'articolo' : 'articoli'})` : ''}`; }
+    return;
+  }
   if (e.target.dataset.inv) {
     const c = e.target.dataset.inv, v = e.target.value;
     if (v === '') delete ui.inventario[c]; else ui.inventario[c] = v;
@@ -1910,6 +1948,11 @@ document.addEventListener('submit', (e) => {
     }
     const pr = g.prodotto(f.dataset.codice); if (pr) { pr.in_blister = !!(pb && Number(pb) > 0); pr.pezzi_blister = pr.in_blister ? Math.round(Number(pb)) : null; }
     cambia(() => g.modificaArticolo(f.dataset.codice, dati), 'Articolo salvato.').then(() => foglioArticolo(f.dataset.codice));
+  }
+  if (f.id === 'form-busso') {
+    const d = Object.fromEntries(new FormData(f));
+    cambia(() => g.impostaBussolotti(d), 'Bussolotti salvati.');
+    return;
   }
   if (f.id === 'form-blister') {
     const d = Object.fromEntries(new FormData(f));

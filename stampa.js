@@ -3,7 +3,7 @@ import { barre128, isoIta } from './logica.js';
 
 const pulisci = (t) => String(t ?? '').replace(/[→←]/g, '-').replace(/[^\x20-\x7E -ÿ€]/g, '');
 
-export async function pdfRifornimento(righe, info) {
+export async function pdfRifornimento(righe, info, bussolotti = null) {
   const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
   const doc = await PDFDocument.create();
   doc.setTitle('Rifornimento distributore');
@@ -76,6 +76,11 @@ export async function pdfRifornimento(righe, info) {
     titolo = 'DA MAGAZZINO INTERNO';
     sotto = `Prendi dal magazzino del negozio   ·   ${conta(interni)}`;
     tabella(interni);
+  }
+  if (bussolotti) {   // una volta al mese: foglio per il DDT di scarico dei bussolotti
+    titolo = 'SCARICO BUSSOLOTTI';
+    sotto = `Per il DDT di scarico   ·   ${pulisci(bussolotti.periodo)}   ·   un bussolotto per pezzo uscito`;
+    tabella([bussolotti]);
   }
   pagine.forEach((p, i) => {
     const t = `Pagina ${i + 1} di ${pagine.length}`;

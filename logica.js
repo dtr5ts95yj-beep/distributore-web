@@ -181,7 +181,7 @@ export function barre128(testo) {
 export function statoVuoto() {
   return {
     formato: 'distributore-web', versione: 1, prodotti: {}, abbinamenti: [], ignorate: [], movimenti: [],
-    consumi: {}, zip: [], bozza: [], sospese: [], giorni_ignorati: [], rifornimenti: [], controlli: [], esiti_controlli: [], scorte_calcolate_il: '', blister: { giacenza: null, soglia: null, costo: null }, materiali: [],
+    consumi: {}, zip: [], bozza: [], sospese: [], giorni_ignorati: [], rifornimenti: [], controlli: [], esiti_controlli: [], scorte_calcolate_il: '', blister: { giacenza: null, soglia: null, costo: null }, materiali: [], bussolotti: { codice: '', descrizione: 'BUSSOLOTTI' },
     impostazioni: { zip_partenza: '', drive_cartella_id: '', drive_cartella_nome: '' }, aggiornato: '',
   };
 }
@@ -1151,7 +1151,8 @@ export class Gestionale {
     const articoli = new Set([...righe.map((b) => b.codice), ...daMag.map((x) => x.codice)]).size;
     for (const m of this.s.movimenti.slice(inizio)) m.rif = id;          // per annullarlo con precisione
     for (const z of this.s.zip) if (!z.rifornito) z.rifornito = ora;      // calendario: rosso = già riportato
-    this.s.rifornimenti.push({ id, data_ora: ora, articoli, pezzi, righe: this.s.bozza.filter((b) => b.quantita > 0 || b.dal_magazzino > 0).map((b) => ({ ...b })) });
+    const bu = this.bussolottiDovuti();
+    this.s.rifornimenti.push({ id, data_ora: ora, articoli, pezzi, righe: this.s.bozza.filter((b) => b.quantita > 0 || b.dal_magazzino > 0).map((b) => ({ ...b })), ...(bu ? { bussolotti: bu } : {}) });
     this.s.bozza = [];
     this._tocca();
     return { articoli, pezzi, dal_magazzino: daMag.reduce((t, x) => t + x.dal_magazzino, 0), blister: bl };
@@ -1318,6 +1319,30 @@ export class Gestionale {
     this._mov('BLISTER', 'BLISTER', 'Blister', n, null, null, 'Recuperati dal distributore', `Blister ${pb} → ${B.giacenza}`);
     this._tocca();
     return B.giacenza;
+  }
+
+  // ------------------------------------------------------------ bussolotti: una volta al mese, scarico per il DDT
+  /** Pezzi usciti dal distributore in un mese (AAAA-MM), dagli ZIP. */
+  pezziDelMese(mese) {
+    let t = 0;
+    for (const [g, c] of Object.entries(this.s.consumi)) if (g.slice(0, 7) === mese) for (const v of Object.values(c)) t += Number(v) || 0;
+    return t;
+  }
+  /** Bussolotti del mese scorso, se non sono ancora andati in un rifornimento: un bussolotto per pezzo uscito. */
+  bussolottiDovuti(oggi = oggiIso()) {
+    const B = this.s.bussolotti || {};
+    if (!B.codice) return null;
+    const d = new Date(`${oggi.slice(0, 7)}-01T12:00:00`); d.setMonth(d.getMonth() - 1);
+    const mese = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    if (this.s.rifornimenti.some((r) => r.bussolotti && r.bussolotti.mese === mese)) return null;
+    const quantita = this.pezziDelMese(mese);
+    return quantita > 0 ? { codice: B.codice, descrizione: B.descrizione || 'BUSSOLOTTI', quantita, mese } : null;
+  }
+  impostaBussolotti(campi) {
+    this.s.bussolotti ||= { codice: '', descrizione: 'BUSSOLOTTI' };
+    this.s.bussolotti.codice = String(campi.codice || '').trim().toUpperCase();
+    if ('descrizione' in campi) this.s.bussolotti.descrizione = String(campi.descrizione || '').trim() || 'BUSSOLOTTI';
+    this._tocca();
   }
 
   /** Arrivato l'ordine dei blister dal fornitore. */
