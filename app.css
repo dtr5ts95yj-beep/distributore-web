@@ -666,3 +666,5 @@ html[data-colori] .fab-scan { background: #fff; color: #111; }
 .ctrl-barra { margin: 0 -18px; padding: 8px 18px; background: var(--fondo); box-shadow: 0 -6px 12px -10px rgba(0,0,0,.35); }
 .ctrl-barra { bottom: calc(56px + var(--basso)); padding-bottom: 20px; }
 @media (min-width: 900px) { .ctrl-barra { bottom: 0; padding-bottom: 12px; } }
+/* sotto la schermata App (z-index 4) */
+.ctrl-testa, .ctrl-barra { z-index: 3; }
