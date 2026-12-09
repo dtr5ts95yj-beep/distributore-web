@@ -1026,6 +1026,7 @@ export class Gestionale {
     if (!p) throw new Error(`L'articolo ${codice} non esiste.`);
     q = Math.round(Number(q));
     if (!(q > 0)) throw new Error('Scrivi quanti pezzi.');
+    if (p.in_blister && p.pezzi_blister > 1) q = Math.ceil(q / p.pezzi_blister) * p.pezzi_blister;   // blister interi
     const b = this.s.bozza.find((x) => x.codice === codice);
     if (b) b.quantita += q; else this.s.bozza.push({ codice, descrizione: p.descrizione, proposta: 0, quantita: q });
     this._tocca();

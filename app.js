@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '10.1';
+const VERSIONE = '10.2';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -994,7 +994,8 @@ async function passoRif(codice, verso) {
 
 function passoSpira(codice) {
   const p = g.prodotto(codice); if (!p) return 1;
-  return Math.max(1, Number(p.pezzi_spira) || 1, p.in_blister ? Number(p.pezzi_blister) || 1 : 1);
+  if (p.in_blister && Number(p.pezzi_blister) > 0) return Number(p.pezzi_blister);   // in blister: + e − vanno di un blister intero
+  return Math.max(1, Number(p.pezzi_spira) || 1);
 }
 
 function periodoBozza() {
