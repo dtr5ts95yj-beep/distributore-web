@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '10.5';
+const VERSIONE = '10.6';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -1368,7 +1368,8 @@ function foglioArticolo(codice, modifica = false) {
         ${campo('descrizione', 'Descrizione', p.descrizione, 'text')}
         <div class="griglia2">${campo('totale', 'Pezzi in tutto', (p.quantita || 0) + (p.magazzino || 0))}
         ${campo('carico_completo', 'Carico completo', p.carico_completo)}${campo('scorta_minima', 'Scorta minima', p.scorta_minima)}${campo('pezzi_spira', 'Pezzi per spira', p.pezzi_spira)}${campo('pezzi_blister', 'Pezzi per blister (vuoto = no)', p.in_blister ? p.pezzi_blister : '')}</div>
-        <div class="griglia2">${campo('zip_per_pezzo', 'Nel PDF dello ZIP, 1 pezzo vale (vuoto = 1)', p.zip_per_pezzo)}</div>
+        <div class="griglia2">${campo('zip_per_pezzo', 'Il PDF scrive 1 confezione come … pezzi', p.zip_per_pezzo)}</div>
+        <small class="tenue">Per gli articoli che nel PDF risultano a pezzi ma sono una confezione. Es. FI92789: il PDF scrive 2, ma è 1 blister → metti 2. Se il PDF scrive 4, scarico 2. Vuoto = il PDF è giusto.</small>
         <small class="tenue">Oltre il carico completo va in magazzino.</small>
         <div class="affianca"><button type="button" class="btn vuoto" data-a="articolo" data-codice="${esc(codice)}">Annulla</button><button type="submit" class="btn">Salva</button></div>
       </form>
