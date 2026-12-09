@@ -709,7 +709,7 @@ export class Gestionale {
       const codice = this.trovaCodice(r.descrizione, r.codice);
       if (!codice) continue;
       const c = (this.s.consumi[letto.dal] ||= {});
-      c[codice] = (c[codice] || 0) + r.quantita; consumi[codice] = (consumi[codice] || 0) + r.quantita; pezzi += r.quantita;
+      const qz = this._qZip(codice, r.quantita); c[codice] = (c[codice] || 0) + qz; consumi[codice] = (consumi[codice] || 0) + qz; pezzi += qz;
       this._mov('STORICO_IMPORTATO', codice, this.s.prodotti[codice].descrizione, -r.quantita, null, null, letto.nome, 'Storico', `${letto.dal} 12:00:00`);
     }
     this.s.zip.push({ nome: letto.nome, sha: letto.sha, dal: letto.dal, al: letto.al, importato_il: ora, righe: letto.righe.length, pezzi, storico: true, nascosto: true, consumi });
@@ -958,11 +958,18 @@ export class Gestionale {
     return { ok: true, pezzi, pezzi_pdf: pezziPdf, righe: letto.righe.length, sospese, completo, errori: letto.errori, controlli: esitiControlli };
   }
 
+  /** Articolo che nel PDF dello ZIP è contato diverso (es. 2 nel PDF = 1 confezione): converto. */
+  _qZip(codice, q) {
+    const d = Number((this.s.prodotti[codice] || {}).zip_per_pezzo) || 1;
+    return d > 1 ? Math.ceil(q / d) : q;
+  }
+
   _scarica(codice, q, letto, ora, riga = null) {
-    const p = this.s.prodotti[codice];
+    const p = this.s.prodotti[codice], qPdf = q;
+    q = this._qZip(codice, q);
     const prima = p.quantita;
     p.quantita -= q;
-    const nota = [letto.dal ? `Periodo ${isoIta(letto.dal)}` : '', riga ? `PDF: ${riga.descrizione} (cod. PDF ${riga.codice})` : ''].filter(Boolean).join(' · ');
+    const nota = [letto.dal ? `Periodo ${isoIta(letto.dal)}` : '', riga ? `PDF: ${riga.descrizione} (cod. PDF ${riga.codice})` : '', qPdf !== q ? `nel PDF ${qPdf}, contati ${q}` : ''].filter(Boolean).join(' · ');
     this._mov('SCARICO_ZIP', codice, p.descrizione, -q, prima, p.quantita, letto.nome, nota, ora);
     const giorno = letto.dal || oggiIso();
     const c = (this.s.consumi[giorno] ||= {});
@@ -1197,7 +1204,7 @@ export class Gestionale {
       if (n !== pn) { p.negozio = n == null ? null : Math.max(0, n); this._mov('NEGOZIO', codice, p.descrizione, (p.negozio ?? 0) - (pn ?? 0), p.quantita, p.quantita, 'Modifica a mano', `Negozio ${pn ?? '—'} → ${p.negozio ?? '—'}`, ora); }
     }
     const cambi = [];
-    for (const k of ['carico_completo', 'scorta_minima', 'pezzi_spira', 'soglia_negozio']) {
+    for (const k of ['carico_completo', 'scorta_minima', 'pezzi_spira', 'soglia_negozio', 'zip_per_pezzo']) {
       if (k in campi) { const v = num(campi[k]); if (v !== p[k]) { cambi.push(`${k.replace('_', ' ')} ${p[k] ?? '—'} → ${v ?? '—'}`); p[k] = v; } }
     }
     if ('descrizione' in campi && chiave(campi.descrizione) && campi.descrizione.trim() !== p.descrizione) {
