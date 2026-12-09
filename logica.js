@@ -1346,6 +1346,15 @@ export class Gestionale {
     this._tocca();
   }
 
+  /** Pezzi per spira di un articolo (vuoto o 0 = non impostato). */
+  impostaSpiraArticolo(codice, v) {
+    const p = this.s.prodotti[codice]; if (!p) throw new Error('Articolo non trovato.');
+    const n = v === '' || v == null ? 0 : Math.max(0, Math.round(Number(v)) || 0);
+    p.pezzi_spira = n > 0 ? n : null;
+    this._tocca();
+    return n;
+  }
+
   /** Pezzi per blister di un articolo (vuoto o 0 = non va in blister). */
   impostaBlisterArticolo(codice, v) {
     const p = this.s.prodotti[codice]; if (!p) throw new Error('Articolo non trovato.');

@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '10.2';
+const VERSIONE = '10.4';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -833,10 +833,11 @@ function magazzino() {
 function blisterart() {
   const el = Object.values(g.s.prodotti).sort((a, b) => a.codice.localeCompare(b.codice));
   const quanti = el.filter((p) => p.in_blister).length;
-  return `<h1>Articoli in blister</h1>
-  <div class="tenue">Tutti gli articoli: accendi "Blister" su quelli che vanno in blister e scrivi quanti pezzi per blister. Si salva da solo.${quanti ? ` Ora in blister: <b style="color:var(--testo)">${quanti}</b>.` : ''}</div>
+  return `<h1>Spire e blister</h1>
+  <div class="tenue">Per ogni articolo: quanti pezzi per spira e, se va in blister, quanti pezzi per blister. Si salva da solo.${quanti ? ` Ora in blister: <b style="color:var(--testo)">${quanti}</b>.` : ''}</div>
   <div class="ctrl-testa"><div class="ctrl-cerca-riga"><label class="cerca">${ico.cerca}<input id="bla-cerca" type="search" placeholder="Codice o descrizione" autocomplete="off" aria-label="Cerca articolo"></label></div></div>
   <div class="lista" id="bla-lista">${el.map((p) => `<div class="inv" data-codice="${esc(p.codice)}" data-cerca="${esc(chiave(p.codice + ' ' + p.descrizione))}"><span class="corpo"><b>${esc(p.codice)}</b><small class="tenue taglia">${esc(p.descrizione)}</small></span>
+    <label class="inv-c bla-sp"><span>Pezzi per spira</span><input type="number" inputmode="numeric" min="1" placeholder="—" value="${p.pezzi_spira || ''}" id="spi-${esc(p.codice)}" data-spi="${esc(p.codice)}" aria-label="Pezzi per spira di ${esc(p.codice)}"></label>
     <label class="bla-si"><input type="checkbox" class="interr" data-bla-si="${esc(p.codice)}" id="blasi-${esc(p.codice)}" ${p.in_blister ? 'checked' : ''} aria-label="${esc(p.codice)} in blister"><span>Blister</span></label>
     <label class="inv-c bla-n" ${p.in_blister ? '' : 'hidden'}><span>Pezzi per blister</span><input type="number" inputmode="numeric" min="1" value="${p.in_blister && p.pezzi_blister ? p.pezzi_blister : 1}" id="bla-${esc(p.codice)}" data-bla="${esc(p.codice)}" aria-label="Pezzi per blister di ${esc(p.codice)}"></label></div>`).join('')}</div>`;
 }
@@ -919,7 +920,7 @@ function schermataApp() {
     <div class="app-testa"><b>App</b><button type="button" class="app-x" data-a="app" aria-label="Chiudi"><svg class="ico" viewBox="0 0 24 24">${L.chiudi}</svg></button></div>
     <div class="app-grid">${icona('oggi', 'Oggi', 0, true)}${icona('articoli', 'Articoli', 0, true)}${icona('controllo', 'Verifica', attesa, true)}${icona('rifornimento', 'Rifornimento', 0, true)}${icona('calendario', 'Calendario', 0, true)}</div>
     <h2>Strumenti</h2>
-    <div class="app-grid">${icona('magazzino', 'Magazzino')}${icona('negozio', 'Materiale da ordinare', g.daOrdinare().length)}${icona('blisterart', 'Articoli in blister')}${icona('tendenze', 'Tendenze', gira)}${icona('riepilogo', 'Settimana')}${icona('storico', 'Storico')}${icona('inventario', 'Inventario')}</div>
+    <div class="app-grid">${icona('magazzino', 'Magazzino')}${icona('negozio', 'Materiale da ordinare', g.daOrdinare().length)}${icona('blisterart', 'Spire e blister')}${icona('tendenze', 'Tendenze', gira)}${icona('riepilogo', 'Settimana')}${icona('storico', 'Storico')}${icona('inventario', 'Inventario')}</div>
     <h2>ZIP e codici</h2>
     <div class="app-grid">${icona('zipimportati', 'ZIP')}${icona('storicoimporta', 'Importa storico')}${icona('abbinamenti', 'PDF e AS400')}${icona('barcodeab', 'Barcode')}</div>
     <h2>Impostazioni</h2>
@@ -1656,13 +1657,21 @@ function vaiAlPezzo(k, dove) {
   avviso(`${k} · ${g.prodotto(k).descrizione}`);
 }
 
-async function condividi(file, titolo) {
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+// sul telefono si apre la condivisione; sul PC niente finestra "Condividi" di Windows: il PDF si apre, il resto si scarica
+const sulTelefono = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+async function condividi(file, titolo, finestra = null) {
+  if (sulTelefono() && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: titolo }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const url = URL.createObjectURL(file);
+  // sul PC il PDF si apre nel visualizzatore di Chrome, pronto da stampare
+  if (!sulTelefono() && file.type === 'application/pdf') {
+    const w = finestra && !finestra.closed ? (finestra.location.href = url, finestra) : window.open(url, '_blank');
+    if (w) { setTimeout(() => URL.revokeObjectURL(url), 10 * 60000); return; }
+  }
   const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+  if (!sulTelefono()) setTimeout(() => avviso(`${file.name} scaricato: lo trovi nella cartella Download.`), 600);
 }
 
 async function importaFileStorico(files) {
@@ -1817,6 +1826,9 @@ const azioni = {
       testo: `Creo il PDF con <b>${num(pezzi)} pezzi nuovi</b> di <b>${righe.length} articoli</b> e registro il rifornimento.${testoMag}<br><br><small class="tenue">${esc(periodoBozza())}. Si può annullare.</small>` }
       : { titolo: 'Registro dal magazzino?', si: 'Sì, registra', testo: `Nessun pezzo nuovo.${testoMag}<br><br><small class="tenue">Si può annullare.</small>` })) return;
     el.disabled = true;
+    // sul PC apro subito la scheda del PDF (dopo il salvataggio il browser la bloccherebbe)
+    let fin = null;
+    if (righe.length && !sulTelefono()) { fin = window.open('', '_blank'); if (fin) fin.document.write('<p style="font:16px system-ui;padding:24px">Creo il PDF del rifornimento…</p>'); }
     try {
       if (!righe.length) {
         await backupLocale('prima del rifornimento');
@@ -1829,8 +1841,8 @@ const azioni = {
       const r = g.rifornimentoFatto(); await salva(); disegna();
       avviso(`Rifornimento registrato: ${r.articoli} articoli, ${r.pezzi} pezzi${r.dal_magazzino ? ` (${r.dal_magazzino} dal magazzino)` : ''}.`);
       if (colleghiAttivo() && drive.token()) drive.salvaPerColleghi('pdf', 'Ultimo rifornimento.pdf', 'application/pdf', new Uint8Array(await file.arrayBuffer())).catch((e) => console.warn('PDF per i colleghi', e));
-      await condividi(file, 'Rifornimento distributore');
-    } catch (e) { avviso('Non fatto: ' + e.message, true); }
+      await condividi(file, 'Rifornimento distributore', fin);
+    } catch (e) { if (fin) fin.close(); avviso('Non fatto: ' + e.message, true); }
     el.disabled = false;
   },
   'ripristina-da': async (el) => {
@@ -1882,6 +1894,12 @@ document.addEventListener('click', (e) => {
 });
 $('#velo').addEventListener('click', chiudiFoglio);
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.spi) {
+    const k = e.target.dataset.spi, v = e.target.value;
+    if (ponte.attivo && ponte.soloLettura) { avviso(SOLO_LETTURA, true); return; }
+    (async () => { try { const n = g.impostaSpiraArticolo(k, v); await salva(); e.target.value = n || ''; avviso(n ? `${k}: ${n} pezzi per spira.` : `${k}: spira non impostata.`); } catch (er) { avviso(er.message || String(er), true); } })();
+    return;
+  }
   if (e.target.dataset.blaSi) {   // interruttore Blister: acceso = in blister (parte da 1 per blister), spento = no
     const k = e.target.dataset.blaSi, riga = e.target.closest('.inv'), box = riga && riga.querySelector('.bla-n'), num1 = riga && riga.querySelector('[data-bla]');
     if (ponte.attivo && ponte.soloLettura) { avviso(SOLO_LETTURA, true); e.target.checked = !e.target.checked; return; }
