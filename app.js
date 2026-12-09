@@ -9,7 +9,7 @@ import { apriLettore } from './lettore.js';
 import { creaExcel, fogliColleghi } from './excel.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.mjs', import.meta.url).href;
-const VERSIONE = '9.9';
+const VERSIONE = '10.1';
 
 // ------------------------------------------------------------------ archivio nel telefono (IndexedDB)
 const archivio = {
@@ -338,7 +338,7 @@ function disegna() {
   $('#schede').hidden = !g;
   const s = $('#schermo');
   if (!g) { s.innerHTML = benvenuto(); return; }
-  const pagine = { magazzino, negozio, tendenze, barcodeab, aspetto, prelievi, storico, abbinamenti, impostazioni, backup, controllo, riepilogo, inventario, zipimportati, storicoimporta, ignorate, info };
+  const pagine = { magazzino, negozio, blisterart, tendenze, barcodeab, aspetto, prelievi, storico, abbinamenti, impostazioni, backup, controllo, riepilogo, inventario, zipimportati, storicoimporta, ignorate, info };
   const html = ui.scheda === 'altro' && ui.pagina && pagine[ui.pagina]
     ? `<button type="button" class="indietro" data-a="app">‹ App</button>${pagine[ui.pagina]()}`
     : ({ oggi, articoli, controllo, rifornimento, calendario, altro })[ui.scheda]();
@@ -830,6 +830,17 @@ function magazzino() {
   <div class="lista">${art.map((p) => `<button type="button" class="voce" data-a="articolo" data-codice="${esc(p.codice)}"><span class="corpo"><b>${esc(p.codice)}</b><small class="tenue taglia">${esc(p.descrizione)}</small><small class="tenue">nel distributore ${num(p.quantita)}${p.carico_completo != null ? ` / ${num(p.carico_completo)}` : ''}</small></span><span class="mag-n"><b>${num(p.magazzino)}</b><small>in magazzino</small></span></button>`).join('') || '<div class="voce"><small class="tenue">Nessun articolo in magazzino.</small></div>'}</div>`;
 }
 
+function blisterart() {
+  const el = Object.values(g.s.prodotti).sort((a, b) => a.codice.localeCompare(b.codice));
+  const quanti = el.filter((p) => p.in_blister).length;
+  return `<h1>Articoli in blister</h1>
+  <div class="tenue">Tutti gli articoli: accendi "Blister" su quelli che vanno in blister e scrivi quanti pezzi per blister. Si salva da solo.${quanti ? ` Ora in blister: <b style="color:var(--testo)">${quanti}</b>.` : ''}</div>
+  <div class="ctrl-testa"><div class="ctrl-cerca-riga"><label class="cerca">${ico.cerca}<input id="bla-cerca" type="search" placeholder="Codice o descrizione" autocomplete="off" aria-label="Cerca articolo"></label></div></div>
+  <div class="lista" id="bla-lista">${el.map((p) => `<div class="inv" data-codice="${esc(p.codice)}" data-cerca="${esc(chiave(p.codice + ' ' + p.descrizione))}"><span class="corpo"><b>${esc(p.codice)}</b><small class="tenue taglia">${esc(p.descrizione)}</small></span>
+    <label class="bla-si"><input type="checkbox" class="interr" data-bla-si="${esc(p.codice)}" id="blasi-${esc(p.codice)}" ${p.in_blister ? 'checked' : ''} aria-label="${esc(p.codice)} in blister"><span>Blister</span></label>
+    <label class="inv-c bla-n" ${p.in_blister ? '' : 'hidden'}><span>Pezzi per blister</span><input type="number" inputmode="numeric" min="1" value="${p.in_blister && p.pezzi_blister ? p.pezzi_blister : 1}" id="bla-${esc(p.codice)}" data-bla="${esc(p.codice)}" aria-label="Pezzi per blister di ${esc(p.codice)}"></label></div>`).join('')}</div>`;
+}
+
 function negozio() {
   const art = g.negozio();
   const b = g.blisterInfo(), euro = (v) => v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
@@ -908,7 +919,7 @@ function schermataApp() {
     <div class="app-testa"><b>App</b><button type="button" class="app-x" data-a="app" aria-label="Chiudi"><svg class="ico" viewBox="0 0 24 24">${L.chiudi}</svg></button></div>
     <div class="app-grid">${icona('oggi', 'Oggi', 0, true)}${icona('articoli', 'Articoli', 0, true)}${icona('controllo', 'Verifica', attesa, true)}${icona('rifornimento', 'Rifornimento', 0, true)}${icona('calendario', 'Calendario', 0, true)}</div>
     <h2>Strumenti</h2>
-    <div class="app-grid">${icona('magazzino', 'Magazzino')}${icona('negozio', 'Materiale da ordinare', g.daOrdinare().length)}${icona('tendenze', 'Tendenze', gira)}${icona('riepilogo', 'Settimana')}${icona('storico', 'Storico')}${icona('inventario', 'Inventario')}</div>
+    <div class="app-grid">${icona('magazzino', 'Magazzino')}${icona('negozio', 'Materiale da ordinare', g.daOrdinare().length)}${icona('blisterart', 'Articoli in blister')}${icona('tendenze', 'Tendenze', gira)}${icona('riepilogo', 'Settimana')}${icona('storico', 'Storico')}${icona('inventario', 'Inventario')}</div>
     <h2>ZIP e codici</h2>
     <div class="app-grid">${icona('zipimportati', 'ZIP')}${icona('storicoimporta', 'Importa storico')}${icona('abbinamenti', 'PDF e AS400')}${icona('barcodeab', 'Barcode')}</div>
     <h2>Impostazioni</h2>
@@ -1086,6 +1097,7 @@ const ICONE = {
   storico: ['#5e5ce6', L.storico],
   magazzino: ['#a2845e', L.magazzino],
   negozio: ['#30b0c7', L.negozio],
+  blisterart: ['#ff2d55', L.articoli],
   inventario: ['#30b0c7', L.inventario],
   zipimportati: ['#34c759', L.zip],
   storicoimporta: ['#64d2ff', L.scarica],
@@ -1524,6 +1536,8 @@ async function importaFileZip(files) {
   avviso(testo.join(' · '), testo.some((t) => /errore|non /i.test(t)));
 }
 
+// i blister riempiti con i pezzi nuovi: una riga nel foglio "Da magazzino interno"
+const rigaBlister = (lista) => { const B = g.s.blister || {}, n = g.blisterDaUsare(lista); return B.giacenza != null && n > 0 ? [{ codice: B.codice || 'BLISTER', descrizione: 'BLISTER', quantita: n, interno: true }] : []; };
 const meseTesto = (m) => { const [a, n] = m.split('-'); return `${MESI[Number(n) - 1]} ${a}`; };
 async function filePdfRifornimento(etichetta = 'stampato') {
   const righe = ordinaRif(g.s.bozza.filter((b) => b.quantita > 0))
@@ -1533,7 +1547,7 @@ async function filePdfRifornimento(etichetta = 'stampato') {
   const ora = new Date();
   const info = `${per ? per + '   ·   ' : ''}${righe.length} articoli   ·   ${pezzi} pezzi   ·   ${etichetta} il ${ora.toLocaleDateString('it-IT')} ${ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
   const bu = g.bussolottiDovuti();
-  const byte = await pdfRifornimento(righe, info, bu ? { ...bu, periodo: `mese di ${meseTesto(bu.mese)}` } : null);
+  const byte = await pdfRifornimento([...righe, ...rigaBlister(righe)], info, bu ? { ...bu, periodo: `mese di ${meseTesto(bu.mese)}` } : null);
   return new File([byte], nomeFile(oggiIso()), { type: 'application/pdf' });
 }
 
@@ -1725,7 +1739,7 @@ const azioni = {
   'azzera': async () => { if (!confirm('Azzero distributore e magazzino di TUTTI gli articoli?')) return; if (!confirm('Sicuro? Prima faccio un backup.')) return; await backupLocale('prima di azzerare le giacenze'); cambia(() => g.azzeraGiacenze(), 'Giacenze azzerate.'); },
   'annulla-zip': async (el) => { if (!confirm(`Annullo ${el.dataset.nome}? I pezzi tornano nel distributore.`)) return; await backupLocale(`prima di annullare ${el.dataset.nome}`); cambia(() => g.annullaZip(el.dataset.nome), (r) => `ZIP annullato: ${r.pezzi} pezzi rimessi.`); },
 
-  'ripdf': async (el) => { const r = g.s.rifornimenti.find((x) => (x.id || x.data_ora) === el.dataset.chiave || x.data_ora === el.dataset.chiave); if (!r || !r.righe) { avviso('PDF non disponibile per questo rifornimento.', true); return; } const righe = r.righe.filter((b) => b.quantita > 0).sort((a, b) => a.codice.localeCompare(b.codice)).map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione, interno: g.prodotto(b.codice)?.negozio != null })); const byte = await pdfRifornimento(righe, `Rifornimento del ${isoIta(r.data_ora.slice(0, 10))} ${r.data_ora.slice(11, 16)}   ·   ${r.articoli} articoli   ·   ${r.pezzi} pezzi   ·   copia`, r.bussolotti ? { ...r.bussolotti, periodo: `mese di ${meseTesto(r.bussolotti.mese)}` } : null); condividi(new File([byte], nomeFile(r.data_ora.slice(0, 10)), { type: 'application/pdf' }), 'Rifornimento distributore'); },
+  'ripdf': async (el) => { const r = g.s.rifornimenti.find((x) => (x.id || x.data_ora) === el.dataset.chiave || x.data_ora === el.dataset.chiave); if (!r || !r.righe) { avviso('PDF non disponibile per questo rifornimento.', true); return; } const righe = r.righe.filter((b) => b.quantita > 0).sort((a, b) => a.codice.localeCompare(b.codice)).map((b) => ({ ...b, descrizione: g.prodotto(b.codice)?.descrizione || b.descrizione, interno: g.prodotto(b.codice)?.negozio != null })); const byte = await pdfRifornimento([...righe, ...rigaBlister(r.righe.filter((b) => b.quantita > 0))], `Rifornimento del ${isoIta(r.data_ora.slice(0, 10))} ${r.data_ora.slice(11, 16)}   ·   ${r.articoli} articoli   ·   ${r.pezzi} pezzi   ·   copia`, r.bussolotti ? { ...r.bussolotti, periodo: `mese di ${meseTesto(r.bussolotti.mese)}` } : null); condividi(new File([byte], nomeFile(r.data_ora.slice(0, 10)), { type: 'application/pdf' }), 'Rifornimento distributore'); },
   'riabilita': (el) => cambia(() => g.riabilitaDescrizione(el.dataset.chiave), 'Descrizione riabilitata.'),
   'backup-ora': async () => { await backupLocale('copia a mano'); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia fatta.'); disegna(); },
   'ripristina-locale': async (el) => { if (!confirm('Ripristino questa copia? Prima salvo quella attuale.')) return; const dati = await archivio.leggi(el.dataset.chiave); if (!dati) { avviso('Copia non trovata.', true); return; } await backupLocale('prima del ripristino'); g = new Gestionale(dati); g.s.aggiornato = new Date().toISOString(); await archivio.scrivi('stato', g.s); if (drive.collegato && drive.token()) { segnaDaSalvare(true); await mandaSuDrive(true); } else await salva(); ui.backupElenco = await archivio.leggi('backup_elenco'); avviso('Copia ripristinata.'); disegna(); },
@@ -1867,6 +1881,21 @@ document.addEventListener('click', (e) => {
 });
 $('#velo').addEventListener('click', chiudiFoglio);
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.blaSi) {   // interruttore Blister: acceso = in blister (parte da 1 per blister), spento = no
+    const k = e.target.dataset.blaSi, riga = e.target.closest('.inv'), box = riga && riga.querySelector('.bla-n'), num1 = riga && riga.querySelector('[data-bla]');
+    if (ponte.attivo && ponte.soloLettura) { avviso(SOLO_LETTURA, true); e.target.checked = !e.target.checked; return; }
+    if (box) box.hidden = !e.target.checked;
+    const v = e.target.checked ? (Number(num1 && num1.value) > 0 ? num1.value : 1) : '';
+    (async () => { try { const n = g.impostaBlisterArticolo(k, v); await salva(); if (num1 && n) num1.value = n; avviso(n ? `${k}: in blister, ${n} per blister.` : `${k}: niente blister.`); } catch (er) { avviso(er.message || String(er), true); } })();
+    return;
+  }
+  if (e.target.dataset.bla) {
+    const k = e.target.dataset.bla, v = Number(e.target.value) > 0 ? e.target.value : 1;
+    if (ponte.attivo && ponte.soloLettura) { avviso(SOLO_LETTURA, true); return; }
+    // niente ridisegno: la lista resta ferma dov'è, con la ricerca
+    (async () => { try { const n = g.impostaBlisterArticolo(k, v); await salva(); e.target.value = n; avviso(`${k}: ${n} per blister.`); } catch (er) { avviso(er.message || String(er), true); } })();
+    return;
+  }
   if (e.target.id !== 'mt-sel') return;
   const v = e.target.value, p = g.prodotto(v), altro = document.getElementById('mt-altro');
   document.getElementById('mt-vista').textContent = p ? `${p.descrizione} · scende da solo con i rifornimenti` : '';
@@ -1891,6 +1920,7 @@ document.addEventListener('input', (e) => {
     return;
   }
   if (e.target.id === 'ctrl-cerca') { filtraCtrl(e.target.value); return; }
+  if (e.target.id === 'bla-cerca') { const q = chiave(e.target.value); document.querySelectorAll('#bla-lista .inv').forEach((r) => { r.hidden = !trovaParole(r.dataset.cerca, q); }); return; }
   if (e.target.id === 'invm-cerca') { const q = chiave(e.target.value); document.querySelectorAll('#invm-lista .inv').forEach((r) => { r.hidden = !trovaParole(r.dataset.cerca, q); }); return; }
   if (e.target.dataset.invm) {
     const c = e.target.dataset.invm, v = e.target.value;

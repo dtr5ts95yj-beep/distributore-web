@@ -668,3 +668,9 @@ html[data-colori] .fab-scan { background: #fff; color: #111; }
 @media (min-width: 900px) { .ctrl-barra { bottom: 0; padding-bottom: 12px; } }
 /* sotto la schermata App (z-index 4) */
 .ctrl-testa, .ctrl-barra { z-index: 3; }
+.bla-si { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--tenue); flex-shrink: 0; }
+.bla-si .interr { width: 22px; height: 22px; accent-color: #ff2d55; }
+#bla-lista .inv { gap: 10px; }
+#bla-lista .bla-n input { width: 64px; }
+#bla-lista .inv { grid-template-columns: minmax(0, 1fr) auto 84px; }
+#bla-lista .bla-n[hidden] { display: flex; visibility: hidden; }

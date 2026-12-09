@@ -1345,6 +1345,15 @@ export class Gestionale {
     this._tocca();
   }
 
+  /** Pezzi per blister di un articolo (vuoto o 0 = non va in blister). */
+  impostaBlisterArticolo(codice, v) {
+    const p = this.s.prodotti[codice]; if (!p) throw new Error('Articolo non trovato.');
+    const n = v === '' || v == null ? 0 : Math.max(0, Math.round(Number(v)) || 0);
+    p.in_blister = n > 0; p.pezzi_blister = n > 0 ? n : null;
+    this._tocca();
+    return n;
+  }
+
   /** Arrivato l'ordine dei blister dal fornitore. */
   arrivoBlister(n) {
     n = Math.round(Number(n)); if (!(n > 0)) throw new Error('Scrivi quanti ne sono arrivati.');
